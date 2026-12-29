@@ -88,6 +88,9 @@ IndexedDB gets the same treatment as a person: remember which version it has, se
 After 60 differences they are merged into one. Every open tab saves on its own. That stores some
 writes twice, which costs nothing when merged, and means that no tab depends on another.
 
+The app itself is kept by a [service worker](../apps/web/worker.js), so a board opens with no network
+at all and does not only survive losing one.
+
 ## The relay
 
 One Node process with one dependency, `ws`. It loads a board when the first person arrives, merges

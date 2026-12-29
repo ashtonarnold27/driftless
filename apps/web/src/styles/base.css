@@ -19,7 +19,7 @@
   --shadow: 0 1px 2px rgb(20 40 32 / 8%), 0 6px 20px rgb(20 40 32 / 9%);
 }
 
-:root[data-theme="night"] {
+:root[data-palette="night"] {
   color-scheme: dark;
   --collar: #0c1412;
   --sheet: #111a18;

@@ -20,7 +20,7 @@ apply();
 system.addEventListener('change', () => set(read()));
 
 function apply(): void {
-  document.documentElement.dataset.theme = current;
+  document.documentElement.dataset.palette = current;
 }
 
 function set(theme: ThemeName): void {

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { decodeFile, FILE_EXTENSION, newBoardId } from '../session/file.ts';
 import type { BoardRecord, Database } from '../store/database.ts';
 import { Disk } from '../store/disk.ts';
+import { Dialog } from '../ui/dialog.tsx';
 import { Icon, Logo } from '../ui/icons.tsx';
 import { toggleTheme, useTheme } from '../ui/theme.ts';
 import { exampleId } from './example.ts';
@@ -12,6 +13,7 @@ export function HomePage({ db }: { db: Database }) {
   const theme = useTheme();
   const [boards, setBoards] = useState<readonly BoardRecord[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [doomed, setDoomed] = useState<BoardRecord | null>(null);
   const picker = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -40,12 +42,6 @@ export function HomePage({ db }: { db: Database }) {
     } catch (error) {
       setProblem(error instanceof Error ? error.message : 'That file could not be opened');
     }
-  };
-
-  const remove = async ({ id, name }: BoardRecord) => {
-    if (!confirm(`Delete "${name || 'Untitled board'}" from this device? This cannot be undone.`))
-      return;
-    await db.deleteBoard(id);
   };
 
   return (
@@ -114,7 +110,7 @@ export function HomePage({ db }: { db: Database }) {
             <li key={board.id}>
               <a href={`#/b/${board.id}`}>
                 <Thumbnail image={board.thumbnail} />
-                <strong>{board.name || 'Untitled board'}</strong>
+                <strong>{nameOf(board)}</strong>
                 <small>
                   {formatDate(board.updatedAt)}
                   {board.shared && ', shared'}
@@ -123,8 +119,8 @@ export function HomePage({ db }: { db: Database }) {
               <button
                 type="button"
                 className="quiet"
-                aria-label={`Delete ${board.name || 'Untitled board'}`}
-                onClick={() => remove(board)}
+                aria-label={`Delete ${nameOf(board)}`}
+                onClick={() => setDoomed(board)}
               >
                 <Icon name="trash" size={16} />
               </button>
@@ -143,9 +139,30 @@ export function HomePage({ db }: { db: Database }) {
           )}
         </ul>
       </section>
+      {doomed && (
+        <Dialog title={`Delete ${nameOf(doomed)}?`} onClose={() => setDoomed(null)}>
+          <p>
+            {doomed.shared
+              ? 'This removes it from this device. Anyone you shared it with keeps their copy.'
+              : 'It is only on this device, so there is no way to get it back.'}
+          </p>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              void db.deleteBoard(doomed.id);
+              setDoomed(null);
+            }}
+          >
+            Delete board
+          </button>
+        </Dialog>
+      )}
     </div>
   );
 }
+
+const nameOf = ({ name }: BoardRecord) => name || 'Untitled board';
 
 function Thumbnail({ image }: { image: Blob | null }) {
   const [url, setUrl] = useState<string | null>(null);

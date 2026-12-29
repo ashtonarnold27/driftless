@@ -72,7 +72,7 @@ export function Neatline({ editor }: { editor: Editor }) {
       request ||= requestAnimationFrame(paint);
     };
     const theme = new MutationObserver(schedule);
-    theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+    theme.observe(document.documentElement, { attributeFilter: ['data-palette'] });
     const stop = editor.onChange(schedule);
     schedule();
     return () => {

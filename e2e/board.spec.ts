@@ -183,3 +183,27 @@ test('adds a picture, and shows it to somebody else', async ({ page, context }) 
       .toEqual([255, 0, 0, 255].map((value) => expect.closeTo(value, -1)));
   }
 });
+
+test('opens with no network at all, with the board still in it', async ({ page, context }) => {
+  const url = await newBoard(page);
+  await writeNote(page, [400, 300], 'on the plane');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForTimeout(400);
+  await context.setOffline(true);
+  await page.goto('about:blank');
+  await page.goto(url);
+  await expectTexts(page, ['on the plane']);
+});
+
+test('deletes a board only after asking', async ({ page }) => {
+  await newBoard(page);
+  await writeNote(page, [400, 300], 'draft');
+  await page.getByRole('link', { name: 'All boards' }).click();
+  const board = page.getByRole('link', { name: /Untitled board/ });
+  await page.getByRole('button', { name: 'Delete Untitled board' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(board).toBeVisible();
+  await page.getByRole('button', { name: 'Delete Untitled board' }).click();
+  await page.getByRole('button', { name: 'Delete board' }).click();
+  await expect(board).toHaveCount(0);
+});
