@@ -93,12 +93,19 @@ test('two browsers connect directly, by a link and a reply', async ({ browser })
   expect(link.length).toBeLessThan(400);
 
   await guest.goto(link);
-  const reply = await guest.getByLabel('Your reply').inputValue();
+  const first = await guest.getByLabel('Your reply').inputValue();
   const field = host.getByPlaceholder('Their reply');
-  await field.fill(reply.slice(0, -5));
+  await field.fill(first.slice(0, -5));
   await expect(host.getByRole('alert')).toHaveText(/not a whole code/);
   await field.fill(link);
   await expect(host.getByRole('alert')).toHaveText(/your own invitation/);
+
+  // A reply that fits a different invitation cannot connect, so there has to be a way to start again.
+  await host.getByRole('button', { name: 'Start over with a new link' }).click();
+  await expect(host.getByLabel('Invitation')).not.toHaveValue(link);
+  await guest.goto('about:blank');
+  await guest.goto(await host.getByLabel('Invitation').inputValue());
+  const reply = await guest.getByLabel('Your reply').inputValue();
 
   // Closing the dialog by accident does not spoil the invitation. And people take their time.
   await host.keyboard.press('Escape');

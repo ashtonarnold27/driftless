@@ -111,6 +111,11 @@ export class DirectLink {
     if (ticket.type !== 'answer') {
       throw new Error('That is your own invitation. Paste what they sent back.');
     }
+    if (this.#peer.signalingState !== 'have-local-offer') {
+      throw new Error(
+        'This invitation has been answered already. Make a new one for somebody else.',
+      );
+    }
     await this.#peer.setRemoteDescription({ type: 'answer', sdp: sdpFromTicket(ticket) });
     this.#seek(ticket);
   }

@@ -38,6 +38,8 @@ does not open, not a copy that believes it has something it does not.
 
 - The relay still learns when people are there, how many, how much they write and from which addresses.
 - It can withhold writes or throw them away. It cannot forge or change them.
+- A board file holds the id of its board, so that it can merge when it is opened. Sending somebody the
+  file therefore gives them the link as well.
 - It cannot check what it is sent. Somebody with the link can fill the board with nonsense, which they
   could also do by drawing.
 - If the relay also serves the page, whoever runs it could serve a page that leaks the key. Encryption

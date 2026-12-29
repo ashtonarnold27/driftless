@@ -156,31 +156,36 @@ function Invite({ session }: { session: BoardSession }) {
     );
   }
   return (
-    <ol className="steps">
-      <li>
-        Send them this link. It works once, for one person.
-        <CopyRow
-          label="Invitation"
-          value={linkTo(`meet/${session.id}/${session.invitation?.code}`)}
-          action="Copy link"
-        />
-        <QrPicture text={linkTo(`meet/${session.id}/${session.invitation?.code}`)} />
-      </li>
-      <li>
-        <label className="field">
-          They get a reply to send you. Paste it here, and keep this page open until then.
-          <input
-            placeholder="Their reply"
-            autoComplete="off"
-            spellCheck={false}
-            readOnly={step === 'connecting'}
-            onChange={(event) => void accept(event.target.value)}
+    <>
+      <ol className="steps">
+        <li>
+          Send them this link. It works once, for one person.
+          <CopyRow
+            label="Invitation"
+            value={linkTo(`meet/${session.id}/${session.invitation?.code}`)}
+            action="Copy link"
           />
-        </label>
-        <Problem text={problem} />
-        {step === 'connecting' && <Connecting />}
-      </li>
-    </ol>
+          <QrPicture text={linkTo(`meet/${session.id}/${session.invitation?.code}`)} />
+        </li>
+        <li>
+          <label className="field">
+            They get a reply to send you. Paste it here, and keep this page open until then.
+            <input
+              placeholder="Their reply"
+              autoComplete="off"
+              spellCheck={false}
+              readOnly={step === 'connecting'}
+              onChange={(event) => void accept(event.target.value)}
+            />
+          </label>
+          <Problem text={problem} />
+          {step === 'connecting' && <Connecting />}
+        </li>
+      </ol>
+      <button type="button" className="secondary" onClick={() => void invite()}>
+        Start over with a new link
+      </button>
+    </>
   );
 }
 
