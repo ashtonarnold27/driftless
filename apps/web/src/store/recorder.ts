@@ -2,8 +2,8 @@ import { type Doc, decodeDelta, encodeDelta, fade, Timeline, VersionVector } fro
 import type { Database, StepRecord } from './database.ts';
 
 const INTERVAL = 3000;
-/** Tidy up the past when a board is opened with more moments in it than this. */
-const MANY = 250;
+/** Tidy up the past when it is read and has more moments in it than this. */
+const MANY = 1000;
 
 /**
  * Writes down what a board looked like every few seconds while it is changing.
@@ -48,7 +48,14 @@ export class Recorder {
   /** The past, ending with now. */
   async timeline(): Promise<Timeline> {
     await this.record();
-    return toTimeline(await this.#db.steps(this.#board));
+    return toTimeline(await this.#read());
+  }
+
+  async #read(): Promise<StepRecord[]> {
+    const steps = await this.#db.steps(this.#board);
+    if (steps.length <= MANY) return steps;
+    await this.#db.rewriteSteps(this.#board, thinned);
+    return this.#db.steps(this.#board);
   }
 
   /**
@@ -79,12 +86,7 @@ export class Recorder {
 
   /** `opened` is what the board held when it was read from disk. */
   async #begin(opened: VersionVector): Promise<void> {
-    let steps = await this.#db.steps(this.#board);
-    if (steps.length > MANY) {
-      await this.#db.rewriteSteps(this.#board, thinned);
-      steps = await this.#db.steps(this.#board);
-    }
-    const { end } = toTimeline(steps);
+    const { end } = toTimeline(await this.#read());
     if (end.dominates(opened)) {
       this.#recorded = end;
       return;

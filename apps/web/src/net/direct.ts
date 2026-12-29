@@ -35,6 +35,7 @@ export class DirectLink {
   readonly #room: Room;
   readonly #onChange: () => void;
   readonly #waiting: Uint8Array<ArrayBuffer>[] = [];
+  readonly #found: string[] = [];
   #connection: ByteConnection | null = null;
   #retry: ReturnType<typeof setInterval> | null = null;
   #state: DirectState = 'waiting';
@@ -58,6 +59,9 @@ export class DirectLink {
         console.warn('Ignored a message that could not be read', error);
       }
     };
+    this.#peer.addEventListener('icecandidate', ({ candidate }) => {
+      if (candidate?.candidate) this.#found.push(`a=${candidate.candidate}`);
+    });
     this.#channel.onbufferedamountlow = () => this.#drain();
     this.#channel.onclose = () => this.close();
     this.#peer.onconnectionstatechange = () => {
@@ -73,8 +77,10 @@ export class DirectLink {
     onChange: () => void,
   ): Promise<{ link: DirectLink; code: string }> {
     const link = new DirectLink(room, onChange);
-    await link.#peer.setLocalDescription(await link.#peer.createOffer());
-    return { link, code: await link.#describe('offer') };
+    return link.#orClose(async () => {
+      await link.#peer.setLocalDescription(await link.#peer.createOffer());
+      return { link, code: await link.#describe('offer') };
+    });
   }
 
   /** Takes up an invitation. The code goes back to whoever sent it. */
@@ -86,11 +92,13 @@ export class DirectLink {
     const ticket = decodeTicket(invitation);
     if (ticket.type !== 'offer') throw new Error('That is a reply, not an invitation.');
     const link = new DirectLink(room, onChange);
-    await link.#peer.setRemoteDescription({ type: 'offer', sdp: sdpFromTicket(ticket) });
-    await link.#peer.setLocalDescription(await link.#peer.createAnswer());
-    const code = await link.#describe('answer');
-    link.#seek(ticket);
-    return { link, code };
+    return link.#orClose(async () => {
+      await link.#peer.setRemoteDescription({ type: 'offer', sdp: sdpFromTicket(ticket) });
+      await link.#peer.setLocalDescription(await link.#peer.createAnswer());
+      const code = await link.#describe('answer');
+      link.#seek(ticket);
+      return { link, code };
+    });
   }
 
   async accept(reply: string): Promise<void> {
@@ -119,6 +127,15 @@ export class DirectLink {
     this.#set('closed');
   }
 
+  async #orClose<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      this.close();
+      throw error;
+    }
+  }
+
   /** Waits until the browser knows its own addresses, and writes them down. */
   async #describe(type: Ticket['type']): Promise<string> {
     const peer = this.#peer;
@@ -131,7 +148,13 @@ export class DirectLink {
         resolve();
       });
     });
-    return encodeTicket(ticketFromSdp(type, peer.localDescription?.sdp ?? ''));
+    // Some browsers write addresses into the description only once they have looked for all of them.
+    const sdp = [peer.localDescription?.sdp ?? '', ...this.#found].join('\r\n');
+    const ticket = ticketFromSdp(type, sdp);
+    if (ticket.routes.length === 0) {
+      throw new Error('This browser found no way to be reached. Is it online?');
+    }
+    return encodeTicket(ticket);
   }
 
   /**

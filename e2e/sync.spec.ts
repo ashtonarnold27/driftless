@@ -23,6 +23,22 @@ test('two tabs show the same board without a server', async ({ page, context }) 
   await expect(page.getByRole('list', { name: 'People here' })).toHaveCount(0);
 });
 
+test('notices that another tab is gone when it could not say goodbye', async ({
+  page,
+  context,
+}) => {
+  const url = await newBoard(page);
+  const other = await context.newPage();
+  await other.goto(url);
+  const people = page.getByRole('list', { name: 'People here' });
+  await expect(people.getByRole('button')).toHaveCount(1);
+  await other.evaluate(() => {
+    BroadcastChannel.prototype.postMessage = () => {};
+  });
+  await other.close();
+  await expect(people).toHaveCount(0);
+});
+
 test('two people share a board, lose the network, and merge', async ({ browser }) => {
   const contexts: BrowserContext[] = [await browser.newContext(), await browser.newContext()];
   const [a, b] = [

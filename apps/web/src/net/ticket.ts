@@ -99,7 +99,10 @@ export function ticketFromSdp(type: Ticket['type'], sdp: string): Ticket {
   for (const [, line = ''] of sdp.matchAll(/^a=candidate:(.*?)\r?$/gm)) {
     const [, component, protocol, , address = '', port, , kind] = line.split(' ');
     if (component !== '1' || protocol?.toLowerCase() !== 'udp') continue;
-    if (kind === 'host' || kind === 'srflx') {
+    const isKnown = routes.some(
+      (route) => route.address === address && route.port === Number(port),
+    );
+    if (!isKnown && (kind === 'host' || kind === 'srflx')) {
       routes.push({ address, port: Number(port), isPublic: kind === 'srflx' });
     }
   }

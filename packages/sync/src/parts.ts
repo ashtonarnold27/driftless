@@ -4,6 +4,8 @@
 export const PART_SIZE = 256 * 1024;
 /** Enough for 64 MB in the smallest pieces that anybody uses. */
 export const MAX_PARTS = 1024;
+/** Nobody has to hold on to more than this for a message that may never be finished. */
+const MAX_MESSAGE = 64 * 1024 * 1024;
 
 export interface Part {
   /** The same for every piece of one message. */
@@ -17,7 +19,12 @@ export interface Part {
 export class Parts {
   readonly #size: number;
   #sent = 0;
-  #arriving: { message: number; pieces: Map<number, Uint8Array>; isMoving: boolean } | null = null;
+  #arriving: {
+    message: number;
+    pieces: Map<number, Uint8Array>;
+    size: number;
+    isMoving: boolean;
+  } | null = null;
 
   constructor(size = PART_SIZE) {
     this.#size = size;
@@ -41,10 +48,12 @@ export class Parts {
   /** Returns the whole message once all of it is here. */
   add({ message, index, count, bytes }: Part): Uint8Array | null {
     if (this.#arriving?.message !== message) {
-      this.#arriving = { message, pieces: new Map(), isMoving: true };
+      this.#arriving = { message, pieces: new Map(), size: 0, isMoving: true };
     }
     const { pieces } = this.#arriving;
     pieces.set(index, bytes.slice());
+    this.#arriving.size += bytes.length;
+    if (this.#arriving.size > MAX_MESSAGE) throw new Error('Message is too long');
     this.#arriving.isMoving = true;
     if (pieces.size < count) return null;
     this.#arriving = null;

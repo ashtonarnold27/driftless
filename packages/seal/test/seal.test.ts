@@ -120,6 +120,15 @@ describe('a sealed connection', () => {
     expect([...room.presence.others.values()]).toEqual(['Bo']);
   });
 
+  it('does not vouch for people it knows only through the relay', () => {
+    const { room, link, sent } = meet(1);
+    room.setPresence('Me');
+    link.receive(signal(5, 2, 'Ada'));
+    sent.length = 0;
+    link.receive(encodeFrame({ type: 'joined' }));
+    expect(sent).toHaveLength(1);
+  });
+
   it('knows that closing one of two tabs is not leaving', () => {
     const { room, link } = meet(1);
     link.receive(signal(5, 2, 'Ada'));

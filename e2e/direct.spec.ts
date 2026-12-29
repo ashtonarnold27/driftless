@@ -1,6 +1,44 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { expectTexts, newBoard, writeNote } from './helpers.ts';
 
+/** What the connections went through, for a test that fails on a machine nobody can look into. */
+const journal: string[] = [];
+let visitors = 0;
+
+test.beforeEach(() => {
+  journal.length = 0;
+});
+
+test.afterEach(({ browserName }, { status, expectedStatus }) => {
+  if (status !== expectedStatus) console.log([browserName, ...journal].join('\n  '));
+});
+
+function tellWhatWebRtcDoes() {
+  const Original = globalThis.RTCPeerConnection;
+  if (!Original) return;
+  const start = performance.now();
+  const tell = (...what: unknown[]) =>
+    console.debug('webrtc', Math.round(performance.now() - start), ...what);
+  globalThis.RTCPeerConnection = class extends Original {
+    constructor(config?: RTCConfiguration) {
+      super(config);
+      this.addEventListener('icecandidate', ({ candidate }) =>
+        tell('found', candidate?.candidate ?? 'everything'),
+      );
+      this.addEventListener('iceconnectionstatechange', () => tell('ice', this.iceConnectionState));
+      this.addEventListener('connectionstatechange', () => tell('is', this.connectionState));
+    }
+    override addIceCandidate(candidate?: RTCIceCandidateInit | null): Promise<void> {
+      const added = super.addIceCandidate(candidate);
+      added.then(
+        () => tell('tries', candidate?.candidate),
+        (error) => tell('refuses', candidate?.candidate, String(error)),
+      );
+      return added;
+    }
+  };
+}
+
 /** Somebody with a browser of their own, on a copy of the app that has no relay. */
 async function visitor(browser: Browser): Promise<Page> {
   const context = await browser.newContext({ serviceWorkers: 'block' });
@@ -9,7 +47,12 @@ async function visitor(browser: Browser): Promise<Page> {
     const body = (await response.text()).replace(/<meta name="driftless-relay".*?>/, '');
     await route.fulfill({ response, body });
   });
+  await context.addInitScript(tellWhatWebRtcDoes);
   const page = await context.newPage();
+  const name = `visitor ${++visitors}`;
+  page.on('console', (message) => {
+    if (message.text().startsWith('webrtc')) journal.push(`${name}: ${message.text()}`);
+  });
   await page.goto('/');
   test.skip(
     !(await page.evaluate(() => 'RTCPeerConnection' in window)),

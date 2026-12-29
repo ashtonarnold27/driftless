@@ -53,10 +53,16 @@ export class Room {
     return connection;
   }
 
-  /** Tells the other side of a connection who is here. */
+  /**
+   * Tells the other side of a connection who is here, except for those we know of only through that
+   * same connection. Repeating them would make us vouch for people whom we cannot see leave.
+   */
   introduce(connection: Connection): void {
-    for (const presence of this.presence.snapshot())
-      connection.post({ type: 'presence', presence });
+    for (const presence of this.presence.snapshot()) {
+      if (!connection.replicas.has(presence.replica)) {
+        connection.post({ type: 'presence', presence });
+      }
+    }
   }
 
   disconnect(connection: Connection): void {

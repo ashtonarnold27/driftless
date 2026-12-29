@@ -174,7 +174,7 @@ function OpenBoard({
           </button>
         </div>
       </header>
-      <ToolRail editor={editor} />
+      <ToolRail editor={editor} isAsleep={replay !== null} />
       <main
         className="sheet"
         data-following={following !== null || undefined}
@@ -192,7 +192,7 @@ function OpenBoard({
           onReady={() => editor.zoomToFit()}
           ownsKeyboard={dialog === null && !replay}
         />
-        <StylePanel editor={editor} theme={theme} />
+        {!replay && <StylePanel editor={editor} theme={theme} />}
         <EmptyHint session={session} />
         {replay && (
           <div className="past">

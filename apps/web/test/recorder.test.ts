@@ -80,16 +80,16 @@ describe('recorder', () => {
     await first.close();
   });
 
-  it('thins out a long past when a board is opened', async () => {
+  it('thins out a long past when it is read', async () => {
     const db = await open();
     const doc = new Doc();
     const start = Date.now() - 20 * 24 * 3600e3;
     let before = doc.vector;
-    for (let i = 0; i < 400; i++) {
+    for (let i = 0; i < 1100; i++) {
       doc.set('n', 'v', i);
       const bytes = encodeDelta(doc.deltaSince(before));
       before = doc.vector;
-      await db.appendStep({ board: 'b', at: start + i * 60_000, bytes });
+      await db.appendStep({ board: 'b', at: start + i * 20_000, bytes });
     }
     const recorder = new Recorder(db, 'b', doc);
     const { steps } = await recorder.timeline();
@@ -98,7 +98,7 @@ describe('recorder', () => {
       toTimeline(await db.steps('b'))
         .docAt(steps.length - 1)
         .get('n', 'v'),
-    ).toBe(399);
+    ).toBe(1099);
     doc.set('n', 'v', 'after');
     expect((await recorder.timeline()).steps).toHaveLength(steps.length + 1);
     await recorder.close();
