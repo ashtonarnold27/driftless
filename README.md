@@ -4,6 +4,9 @@ A shared whiteboard that keeps working when the network does not. Everyone has a
 board. Draw on a plane, let someone else rearrange the same board on the ground, and when you
 reconnect both copies end up identical, with both people's work in them.
 
+**[Try it in your browser](https://ashtonarnold27.github.io/driftless/)**, or go straight to
+[the lab](https://ashtonarnold27.github.io/driftless/#/lab).
+
 The part that makes this possible, a conflict-free replicated data type (CRDT), is written from
 scratch here: no sync library, no backend service, no account.
 
@@ -27,6 +30,8 @@ wrote it, which is all there is to the decision.
   others changed in the meantime.
 - **Draws everything a whiteboard needs.** Pressure-sensitive ink, notes, shapes, text, pictures, and
   arrows that stay attached to what they point at. Snapping, aligning, stacking, day and night.
+- **Shares privately.** Boards are encrypted before they leave the browser. The relay stores and forwards
+  them without being able to read them. [How](docs/adr/0010-the-relay-cannot-read.md).
 - **Shares three ways.** Between tabs with no server, between people through a small relay, or as a
   file that merges when it is opened.
 - **Exports** PNG and SVG that match the screen.
@@ -73,8 +78,9 @@ just other copies, so there is one way of syncing and not three.
 | -------------------------------------- | -------------------------------------------------------- | -------------------- |
 | [`packages/crdt`](packages/crdt/src)   | The replicated document, text, undo and byte format      | nothing              |
 | [`packages/sync`](packages/sync/src)   | The conversation between two copies, and who is present  | `crdt`               |
+| [`packages/seal`](packages/seal/src)   | Keys, encryption, and the way through a relay            | `sync`, noble        |
 | [`packages/board`](packages/board/src) | Shapes, geometry, gestures, drawing. No browser needed   | `crdt`               |
-| [`apps/web`](apps/web/src)             | The page: canvas, pointer, storage, connections, the lab | all three            |
+| [`apps/web`](apps/web/src)             | The page: canvas, pointer, storage, connections, the lab | all four             |
 | [`apps/relay`](apps/relay/src)         | An always-on copy that also serves the page              | `crdt`, `sync`, `ws` |
 
 Read [the architecture](docs/architecture.md) first, then [the decisions](docs/adr) and what each one
@@ -98,8 +104,9 @@ npm run load             # a relay full of people
 
 ## What it does not do
 
-- **It is not encrypted end to end.** The relay can read boards. Anyone with a board's link can edit
-  it; the link is 128 random bits, and there are no accounts.
+- **It has no accounts.** Anyone with a board's link can edit it. The link holds 128 random bits.
+- **It does not hide that you are there.** The relay cannot read boards, but it sees when people connect,
+  from where, and how much they write.
 - **Deleted things leave a trace.** About a hundred bytes per deleted shape, and less per letter, stay behind, so that
   somebody returning after a month offline still merges correctly.
   [Why](docs/adr/0006-tombstones-are-kept.md).

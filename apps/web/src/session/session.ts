@@ -1,7 +1,7 @@
 import { Editor } from '@driftless/board';
 import { Doc } from '@driftless/crdt';
 import { Room } from '@driftless/sync';
-import { RelayLink, type RelayState, relayUrl } from '../net/relay.ts';
+import { RelayLink, type RelayState } from '../net/relay.ts';
 import { connectTabs } from '../net/tabs.ts';
 import { measureText } from '../stage/measure.ts';
 import type { Database } from '../store/database.ts';
@@ -109,7 +109,7 @@ export class BoardSession {
 
   goOnline(relay: string): void {
     if (this.#relay || this.#isClosed) return;
-    this.#relay = new RelayLink(relayUrl(relay, this.id), this.room, () => this.#refresh());
+    this.#relay = new RelayLink(relay, this.id, this.room, () => this.#refresh());
     // Agreement with the relay is reached by messages, not by changes here, so look again shortly.
     const timer = setInterval(() => this.#refresh(), 500);
     this.#cleanup.push(() => clearInterval(timer));

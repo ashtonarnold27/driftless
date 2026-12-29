@@ -1,6 +1,6 @@
 import { Editor, FONT_SIZES, writeEnd } from '@driftless/board';
 import { Doc, type Stamp } from '@driftless/crdt';
-import { type Connection, decodeMessage, Room, SimulatedWire } from '@driftless/sync';
+import { type ByteConnection, decodeMessage, Room, SimulatedWire } from '@driftless/sync';
 import { PresenceSender } from '../session/presence-sender.ts';
 import { measureText } from '../stage/measure.ts';
 
@@ -40,8 +40,8 @@ export class Lab {
   constructor(latency: number) {
     this.left = createCopy('A', 1, 'blue');
     this.right = createCopy('B', 2, 'red');
-    let onLeft: Connection | null = null;
-    let onRight: Connection | null = null;
+    let onLeft: ByteConnection | null = null;
+    let onRight: ByteConnection | null = null;
     this.wire = new SimulatedWire({
       conditions: { latency },
       deliver: {

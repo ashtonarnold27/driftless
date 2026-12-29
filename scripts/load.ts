@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import { Doc } from '../packages/crdt/src/index.ts';
+import { deriveKeys, SealedConnection } from '../packages/seal/src/index.ts';
 import { Room } from '../packages/sync/src/index.ts';
 
 const PORT = 8799;
@@ -46,11 +47,12 @@ for (const [boards, people] of CROWDS) {
   for (let i = 0; i < boards * people; i++) {
     const board = `load-${boards}-${people}-${i % boards}`;
     const room = new Room(new Doc(), { schedule: (flush) => setTimeout(flush, 33) });
-    const socket = new WebSocket(`ws://localhost:${PORT}/sync/${board}`);
+    const { address, key } = deriveKeys(board);
+    const socket = new WebSocket(`ws://localhost:${PORT}/sync/${address}`);
     await new Promise<void>((resolve, reject) => {
       socket.once('error', reject);
       socket.once('open', () => {
-        const connection = room.connect((bytes) => socket.send(bytes));
+        const connection = room.add(new SealedConnection(room, key, (bytes) => socket.send(bytes)));
         socket.on('message', (data) => connection.receive(data as Buffer));
         resolve();
       });

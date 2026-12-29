@@ -1,0 +1,13 @@
+{
+  "name": "@driftless/seal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@driftless/crdt": "0.1.0",
+    "@driftless/sync": "0.1.0",
+    "@noble/ciphers": "2.5.0",
+    "@noble/hashes": "2.5.1"
+  }
+}

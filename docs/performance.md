@@ -50,20 +50,21 @@ shows what a much smaller engine gives up.
 ## The relay
 
 Everyone moves a cursor 25 times a second, and one person on each board is dragging a shape. The times
-are from one person's change to another person's copy, over the loopback network, and include the 33 ms
-and 15 ms for which the browser and the relay collect changes into one message. `npm run load` does
-this.
+are from one person's change to another person's copy, over the loopback network and with encryption at
+both ends. They include the 33 ms for which a browser collects changes into one message. `npm run load`
+does this.
 
 | Boards | People on each | Half arrive within | 99% arrive within | Relay is busy |
 | -----: | -------------: | -----------------: | ----------------: | ------------: |
-|     10 |              5 |              48 ms |             50 ms |            9% |
-|     50 |              5 |              48 ms |             51 ms |           28% |
-|    100 |              5 |              49 ms |             55 ms |           59% |
-|      1 |             25 |              48 ms |             50 ms |           10% |
-|      1 |             50 |              49 ms |             53 ms |           34% |
+|     10 |              5 |              33 ms |             35 ms |            8% |
+|     50 |              5 |              34 ms |             38 ms |           23% |
+|    100 |              5 |              42 ms |             57 ms |           45% |
+|      1 |             25 |              34 ms |             36 ms |            6% |
+|      1 |             50 |              34 ms |             40 ms |           16% |
 
-So one small process carries 500 active people. Work on a single board grows with the square of the
-people on it, because everyone's cursor goes to everyone else.
+So one small process carries 500 active people. Before boards were encrypted the relay merged every change
+itself, and the same crowd kept it busy 59% of the time. Work on a single board grows with the square of
+the people on it, because everyone's cursor goes to everyone else.
 
 ## Drawing
 

@@ -1,9 +1,10 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { decodeFrame, encodeFrame, type Frame, Parts } from '@driftless/sync';
 import { type RawData, type WebSocket, WebSocketServer } from 'ws';
 import { Hub, type HubOptions } from './hub.ts';
 import { serveStatic } from './static.ts';
-import { isBoardId } from './store.ts';
+import { isBoardAddress } from './store.ts';
 
 export interface RelayOptions extends HubOptions {
   readonly port: number;
@@ -48,7 +49,7 @@ export async function startRelay(options: RelayOptions): Promise<Relay> {
     socket.on('error', () => socket.destroy());
     // Not parsed as a URL, because parsing throws for some of what a stranger can send.
     const board = /\/sync\/([\w-]+)$/.exec(request.url ?? '')?.[1] ?? '';
-    if (!isBoardId(board)) {
+    if (!isBoardAddress(board)) {
       socket.end('HTTP/1.1 404 Not Found\r\n\r\n');
       return;
     }
@@ -106,37 +107,51 @@ export async function startRelay(options: RelayOptions): Promise<Relay> {
       isGone = true;
     });
 
-    let board: Awaited<ReturnType<Hub['join']>>;
+    let board: Awaited<ReturnType<Hub['open']>>;
     try {
-      board = await target.join(id);
+      board = await target.open(id);
     } catch (error) {
       options.log?.(`Could not open ${id}: ${error}`);
       client.close(CLOSE.tryAgain);
       return;
     }
-    if (isGone || board.people > MAX_PEOPLE) {
-      target.leave(board);
+    if (isGone || board.people >= MAX_PEOPLE) {
+      target.release(board);
       client.close(CLOSE.tryAgain);
       return;
     }
 
-    const connection = board.room.connect((bytes) => {
+    const parts = new Parts();
+    const sendBytes = (bytes: Uint8Array) => {
       if (client.readyState !== client.OPEN) return;
       if (client.bufferedAmount > MAX_BACKLOG) client.terminate();
       else client.send(bytes);
+    };
+    const member = board.join((bytes) => {
+      if (parts.fits(bytes)) sendBytes(bytes);
+      else for (const part of parts.split(bytes)) sendBytes(encodeFrame({ type: 'part', ...part }));
     });
     client.on('close', () => {
-      board.room.disconnect(connection);
-      target.leave(board);
+      board.leave(member);
+      target.release(board);
     });
 
+    const hear = (bytes: Uint8Array): void => {
+      const frame: Frame = decodeFrame(bytes);
+      if (frame.type !== 'part') {
+        const verdict = board.receive(member, frame, bytes);
+        if (verdict === 'full') client.close(CLOSE.full, 'This board is full');
+        return;
+      }
+      const whole = parts.add(frame);
+      if (whole) hear(whole);
+    };
     const allow = createAllowance();
     receive = (data) => {
       const bytes = data as Buffer;
-      if (!board.accepts(bytes)) return client.close(CLOSE.full, 'This board is full');
       if (!allow(bytes.length)) return client.close(CLOSE.tooMuch, 'Sending too fast');
       try {
-        connection.receive(bytes);
+        hear(bytes);
       } catch {
         // Whatever sent this is broken or hostile. Its own copy is safe, and so is everyone else's.
         client.close(CLOSE.badMessage);

@@ -10,26 +10,16 @@ import {
   type VersionVector,
   writeVector,
 } from '@driftless/crdt';
+import { MAX_PARTS, PART_SIZE, type Part } from './parts.ts';
 
-/**
- * Everything two copies of a board ever say to each other. There are only four kinds of message,
- * and the same four are used between tabs, to a relay, and between the two halves of the lab.
- */
-export type Message =
+/** Everything two copies of a board ever say to each other. */
+export type Statement =
   /** "This is everything I have." The other side answers with whatever is missing. */
   | { readonly type: 'have'; readonly vector: VersionVector }
   | { readonly type: 'delta'; readonly delta: Delta }
-  | { readonly type: 'presence'; readonly presence: PresenceUpdate }
-  /** A piece of a message that was too long to send in one go. */
-  | ({ readonly type: 'part' } & Part);
+  | { readonly type: 'presence'; readonly presence: PresenceUpdate };
 
-export interface Part {
-  /** The same for every piece of one message. */
-  readonly message: number;
-  readonly index: number;
-  readonly count: number;
-  readonly bytes: Uint8Array;
-}
+export type Message = Statement | ({ readonly type: 'part' } & Part);
 
 /** Who is here and what they are pointing at. Never stored, and never part of the document. */
 export interface PresenceUpdate {
@@ -42,10 +32,7 @@ export interface PresenceUpdate {
 
 const TYPE = { have: 1, delta: 2, presence: 3, part: 4 } as const;
 const MAX_PRESENCE = 4096;
-/** The longest message sent whole. Small enough that a cursor never waits long behind a picture. */
-export const PART_SIZE = 256 * 1024;
 export const PART_TYPE = TYPE.part;
-const MAX_PARTS = 256;
 
 export function encodeMessage(message: Message): Uint8Array<ArrayBuffer> {
   const out = new ByteWriter();
@@ -55,21 +42,13 @@ export function encodeMessage(message: Message): Uint8Array<ArrayBuffer> {
   } else if (message.type === 'delta') {
     out.raw(encodeDelta(message.delta));
   } else if (message.type === 'part') {
-    out.uint(message.message);
-    out.uint(message.index);
-    out.uint(message.count);
-    out.raw(message.bytes);
+    writePart(out, message);
   } else {
     out.uint(message.presence.replica);
     out.uint(message.presence.clock);
     out.string(JSON.stringify(message.presence.state));
   }
   return out.finish();
-}
-
-/** Whether a message brings anything that has to be stored, without reading all of it. */
-export function carriesChanges(bytes: Uint8Array): boolean {
-  return bytes[0] === TYPE.delta || bytes[0] === TYPE.part;
 }
 
 export function decodeMessage(bytes: Uint8Array): Message {
@@ -87,10 +66,21 @@ export function decodeMessage(bytes: Uint8Array): Message {
     };
   }
   if (type === TYPE.part) {
-    const [message, index, count] = [input.uint(), input.uint(), input.uint()];
-    if (count > MAX_PARTS || index >= count) throw new Error('Part out of range');
-    if (input.remaining > PART_SIZE) throw new Error('Part is too long');
-    return { type: 'part', message, index, count, bytes: input.rest() };
+    return { type: 'part', ...readPart(input) };
   }
   throw new Error(`Unknown message type ${type}`);
+}
+
+export function writePart(out: ByteWriter, { message, index, count, bytes }: Part): void {
+  out.uint(message);
+  out.uint(index);
+  out.uint(count);
+  out.raw(bytes);
+}
+
+export function readPart(input: ByteReader): Part {
+  const [message, index, count] = [input.uint(), input.uint(), input.uint()];
+  if (count > MAX_PARTS || index >= count) throw new Error('Part out of range');
+  if (input.remaining > PART_SIZE) throw new Error('Part is too long');
+  return { message, index, count, bytes: input.rest() };
 }

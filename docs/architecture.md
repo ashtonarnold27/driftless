@@ -63,7 +63,7 @@ sequenceDiagram
 - `presence` carries cursors and names. It is never stored.
 - `part` is a piece of a message above 256 KB, such as a picture.
 
-`Room` runs this for any number of connections. The relay runs the same class as a tab.
+`Room` runs this for any number of connections.
 
 ## Drawing
 
@@ -93,11 +93,32 @@ at all and does not only survive losing one.
 
 ## The relay
 
-One Node process with one dependency, `ws`. It loads a board when the first person arrives, merges
-and forwards, writes to disk after a pause of 1.5 seconds, and lets go of the board half a minute
-after the last person leaves. Files are written beside the old one and renamed over it, so a crash
-leaves either the old version or the new one.
+One Node process with one dependency, `ws`. It is an always-on copy of the board that cannot read it.
+([Decision 10](adr/0010-the-relay-cannot-read.md).)
 
-It treats everything it receives as hostile. Messages have a maximum length, each connection has a
-sending allowance, boards have a maximum size, and a delta is checked completely before any of it is
-applied. If it loses its disk, the boards come back from the people who have them open.
+```mermaid
+sequenceDiagram
+  participant A
+  participant Relay
+  participant B
+  A->>Relay: write {A:31} to {A:40}, sealed
+  Relay->>B: the same bytes
+  Note over Relay: the list has grown long
+  Relay->>A: please summarize
+  A->>Relay: write {} to {A:40, B:15}, sealed
+  Note over Relay: drops every write that this one covers
+```
+
+`packages/seal` is the browser's side of it. `SealedConnection` holds the same conversation as between
+two tabs, so `Room` does not know the difference: deltas go into sealed writes with their version
+vectors outside, and cursors into sealed signals that the relay passes on and forgets.
+
+A board is loaded when the first person arrives and let go half a minute after the last one leaves. Each
+write is added to the end of the board's file a quarter of a second later. If a crash cuts the last one
+short, it is dropped, and whoever wrote it sends it again. Summaries go into a new file that is renamed
+over the old one.
+
+The relay treats everything it receives as hostile. Messages have a maximum length, each connection has a
+sending allowance, and boards have a maximum size. What it cannot check, the content, is checked
+completely by each copy before any of it is applied. If the relay loses its disk, the boards come back from the
+people who have them open.

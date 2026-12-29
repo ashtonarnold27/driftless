@@ -257,8 +257,8 @@ function ShareDialog({
       {relay && !isShared && (
         <>
           <p>
-            This board is only on your device. Sharing it sends a copy to the relay, and anyone with
-            the link can then open and edit it.
+            This board is only on your device. Sharing it leaves an encrypted copy with the relay,
+            which cannot read it. Anyone with the link can open and edit the board.
           </p>
           <button type="button" className="primary" onClick={share}>
             Start sharing

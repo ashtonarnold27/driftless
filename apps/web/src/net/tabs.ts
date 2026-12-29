@@ -1,5 +1,5 @@
 import { newId } from '@driftless/board';
-import type { Connection, Room } from '@driftless/sync';
+import type { ByteConnection, Room } from '@driftless/sync';
 
 interface TabMessage {
   readonly from: string;
@@ -13,11 +13,11 @@ interface TabMessage {
 export function connectTabs(room: Room, board: string): () => void {
   const self = newId();
   const channel = new BroadcastChannel(`driftless:${board}`);
-  const peers = new Map<string, Connection>();
+  const peers = new Map<string, ByteConnection>();
   const post = (message: Omit<TabMessage, 'from'>) =>
     channel.postMessage({ from: self, ...message });
 
-  const meet = (peer: string): Connection => {
+  const meet = (peer: string): ByteConnection => {
     const connection = room.connect((bytes) => post({ to: peer, type: 'data', bytes }));
     peers.set(peer, connection);
     return connection;

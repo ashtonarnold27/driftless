@@ -1,5 +1,8 @@
 # 8. The relay is a peer that can read
 
+_Replaced by [decision 10](0010-the-relay-cannot-read.md). Kept because the reasoning, and the hole in it, are
+worth reading._
+
 **Problem.** Two browsers cannot easily reach each other, and somebody has to have the board when only
 one person is online.
 
