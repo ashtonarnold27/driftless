@@ -1,4 +1,4 @@
-import { compareStamps, type Stamp, sameStamp, stampKey } from './clock.ts';
+import { compareStamps, type Stamp, StampMap, sameStamp } from './clock.ts';
 
 /**
  * Text that several people can type into at once.
@@ -49,10 +49,12 @@ function insertSorted(siblings: CharNode[], node: CharNode): void {
 
 export class TextSequence {
   readonly #root = createNode({ clock: 0, replica: 0 }, null, null, 'right');
-  readonly #nodes = new Map<string, CharNode>();
+  readonly #nodes = new StampMap<CharNode>();
   /** The tree read left to right, rebuilt on demand after a change. */
   #order: CharNode[] | null = [];
   #string: string | null = '';
+  /** Where the last character went in `#order`. The next one usually hangs from it. */
+  #lastIndex = -1;
 
   toString(): string {
     this.#string ??= this.#ordered()
@@ -67,7 +69,7 @@ export class TextSequence {
   }
 
   node(stamp: Stamp): CharNode | undefined {
-    return this.#nodes.get(stampKey(stamp));
+    return this.#nodes.get(stamp);
   }
 
   /** Inserts at an offset in UTF-16 units, the unit that text fields count in. */
@@ -160,10 +162,21 @@ export class TextSequence {
 
   #attach(node: CharNode): void {
     const parent = node.parent as CharNode;
-    insertSorted(node.side === 'left' ? parent.left : parent.right, node);
-    this.#nodes.set(stampKey(node.stamp), node);
-    this.#order = null;
+    const siblings = node.side === 'left' ? parent.left : parent.right;
+    // An only child stands right beside its parent, so there is no need to read the tree again.
+    if (this.#order && siblings.length === 0) this.#place(node, this.#order);
+    else this.#order = null;
+    insertSorted(siblings, node);
+    this.#nodes.set(node.stamp, node);
     this.#string = null;
+  }
+
+  #place(node: CharNode, order: CharNode[]): void {
+    const parent = node.parent as CharNode;
+    // The root is not in the order, and its place comes out as -1, which is just what is needed.
+    const at = order[this.#lastIndex] === parent ? this.#lastIndex : order.indexOf(parent);
+    this.#lastIndex = node.side === 'left' ? at : at + 1;
+    order.splice(this.#lastIndex, 0, node);
   }
 
   #nodeBefore(offset: number): CharNode {

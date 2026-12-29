@@ -17,7 +17,10 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "vitest run",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "measure": "node scripts/measure.ts",
+    "load": "node scripts/load.ts",
+    "compare": "node scripts/compare.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
@@ -31,6 +34,7 @@
     "fast-check": "5.0.1",
     "typescript": "7.1.2",
     "vite": "8.4.6",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "yjs": "13.6.33"
   }
 }

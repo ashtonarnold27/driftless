@@ -4,7 +4,7 @@ import {
   type ReplicaId,
   randomReplicaId,
   type Stamp,
-  stampKey,
+  StampMap,
   VersionVector,
 } from './clock.ts';
 import type {
@@ -219,17 +219,22 @@ export class Doc {
       for (const { stamp } of registers) check(stamp);
       for (const { key, inserts, removes } of texts) {
         const existing = this.text(id, key);
-        const arriving = new Set<string>();
-        const known = (stamp: Stamp) =>
-          arriving.has(stampKey(stamp)) || existing?.node(stamp) !== undefined;
+        const arriving = new StampMap<true>();
+        const isKnown = (stamp: Stamp) =>
+          arriving.get(stamp) === true || existing?.node(stamp) !== undefined;
+        let previous: Stamp | null = null;
         for (const { stamp, parent } of inserts) {
           check(stamp);
-          if (parent && !known(parent)) throw new Error('Delta holds an orphaned character');
-          arriving.add(stampKey(stamp));
+          // Within a run each character hangs from the last, which saves looking it up.
+          if (parent && parent !== previous && !isKnown(parent)) {
+            throw new Error('Delta holds an orphaned character');
+          }
+          arriving.set(stamp, true);
+          previous = stamp;
         }
         for (const { target, stamp } of removes) {
           check(stamp);
-          if (!known(target)) throw new Error('Delta deletes an unknown character');
+          if (!isKnown(target)) throw new Error('Delta deletes an unknown character');
         }
       }
     }

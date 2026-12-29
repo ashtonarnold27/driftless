@@ -58,12 +58,27 @@ export class UndoManager {
     if (group && group.edits.length > 0) this.#push(group.edits);
   }
 
+  /** Reverses the open group and forgets it, as if the gesture had never begun. */
+  cancelGroup(): void {
+    const group = this.#group;
+    this.#group = null;
+    if (group) this.#reverse(group.edits);
+  }
+
   undo(): boolean {
     return this.#step(this.#undo, this.#redo);
   }
 
   redo(): boolean {
     return this.#step(this.#redo, this.#undo);
+  }
+
+  /** Forgets every step, so that what is there now becomes the starting point. */
+  clear(): void {
+    this.endGroup();
+    this.#undo = [];
+    this.#redo = [];
+    this.#notify();
   }
 
   dispose(): void {

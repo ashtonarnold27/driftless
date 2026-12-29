@@ -87,3 +87,30 @@ export class VersionVector {
     return this.#seen.entries();
   }
 }
+
+/**
+ * A map from stamps to values. Two levels of numbers are several times faster than one level of
+ * strings, and opening a board looks up every character that was ever typed on it.
+ */
+export class StampMap<T> {
+  readonly #replicas = new Map<ReplicaId, Map<number, T>>();
+  #size = 0;
+
+  get size(): number {
+    return this.#size;
+  }
+
+  get({ replica, clock }: Stamp): T | undefined {
+    return this.#replicas.get(replica)?.get(clock);
+  }
+
+  set({ replica, clock }: Stamp, value: T): void {
+    let clocks = this.#replicas.get(replica);
+    if (!clocks) {
+      clocks = new Map();
+      this.#replicas.set(replica, clocks);
+    }
+    if (!clocks.has(clock)) this.#size++;
+    clocks.set(clock, value);
+  }
+}

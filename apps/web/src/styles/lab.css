@@ -1,0 +1,310 @@
+.lab {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 100dvh;
+  padding: 0 20px 28px;
+}
+
+.lab-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 56px;
+}
+
+.lab-bar h1 {
+  margin: 3px 0 0;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.lab-bar p {
+  flex: 1;
+  margin: 3px 0 0;
+  color: var(--quiet);
+}
+
+.experiments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-left: 50px;
+}
+
+.experiments button {
+  height: 34px;
+  padding: 3px 13px 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--raised);
+  font-weight: 600;
+}
+
+.experiments button:hover:enabled {
+  border-color: var(--quiet);
+}
+
+.experiments button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  opacity: 1;
+}
+
+.bench {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 150px minmax(0, 1fr);
+  gap: 0 12px;
+  height: clamp(560px, 58vh, 620px);
+}
+
+.bench .rail {
+  grid-area: auto;
+  padding-top: 32px;
+}
+
+.copy-panel {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.copy-panel h2 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  height: 30px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.copy-panel h2 span {
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+.copy-panel .sheet {
+  grid-area: auto;
+  margin: 0;
+}
+
+.copy-panel[data-active] .sheet {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.wire {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding-top: 30px;
+  color: var(--quiet);
+  font-size: 13px;
+  text-align: center;
+}
+
+.wire canvas {
+  width: calc(100% + 24px);
+  height: 44px;
+  color: var(--strong-line);
+}
+
+.wire label {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+}
+
+.wire input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.wire p {
+  margin: 0;
+}
+
+.wire strong {
+  display: block;
+  color: var(--text);
+  font: 600 16px var(--mono);
+}
+
+.wire [data-urgent] {
+  animation: call 1.6s ease-out infinite;
+}
+
+@keyframes call {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+
+  to {
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
+
+.lab-notes {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 2.3fr);
+  gap: 36px;
+  padding: 10px 0 0 50px;
+}
+
+.lab-notes h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.lab-story p {
+  max-width: 46ch;
+  margin: 6px 0 0;
+  font-size: 16px;
+}
+
+.inspector-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+}
+
+.inspector-head p {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.inspector-head [data-behind] {
+  color: var(--away);
+  font-weight: 600;
+}
+
+.inspector-empty {
+  color: var(--quiet);
+}
+
+.inspector table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 14px;
+}
+
+.inspector th,
+.inspector td {
+  padding: 6px 10px 3px;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspector thead th {
+  border-top: 0;
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.inspector tbody th {
+  font-weight: 600;
+}
+
+.inspector th:nth-child(1) {
+  width: 104px;
+}
+
+.inspector th:nth-child(3),
+.inspector th:nth-child(5) {
+  width: 104px;
+}
+
+.inspector .stamp {
+  color: var(--quiet);
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
+.inspector [data-differs] td {
+  background: color-mix(in srgb, var(--away) 13%, transparent);
+}
+
+.inspector [data-differs] .stamp {
+  color: var(--away);
+}
+
+@media (max-width: 900px) {
+  .lab {
+    padding: 0 12px 24px;
+  }
+
+  .lab-bar p {
+    display: none;
+  }
+
+  .lab-bar .quiet {
+    margin-left: auto;
+  }
+
+  .experiments,
+  .lab-notes {
+    padding-left: 0;
+  }
+
+  .experiments {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .experiments button {
+    flex: 0 0 auto;
+  }
+
+  .bench {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    gap: 6px;
+  }
+
+  .bench .rail {
+    order: 5;
+    padding-top: 6px;
+  }
+
+  .copy-panel {
+    grid-template-rows: auto 300px;
+  }
+
+  .wire {
+    grid-template-columns: auto 1fr auto;
+    padding: 6px 0;
+  }
+
+  .wire canvas {
+    display: none;
+  }
+
+  .lab-notes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .inspector th:nth-child(3),
+  .inspector th:nth-child(5),
+  .inspector td.stamp {
+    width: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wire [data-urgent] {
+    animation: none;
+  }
+}
