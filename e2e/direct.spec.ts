@@ -9,8 +9,10 @@ test.beforeEach(() => {
   journal.length = 0;
 });
 
-test.afterEach(({ browserName }, { status, expectedStatus }) => {
-  if (status !== expectedStatus) console.log([browserName, ...journal].join('\n  '));
+test.afterEach(({ browserName }, { status, expectedStatus, duration }) => {
+  // Slow is worth a look as well, because the next step after slow is failing.
+  if (status !== expectedStatus || duration > 15_000)
+    console.log([browserName, ...journal].join('\n  '));
 });
 
 function tellWhatWebRtcDoes() {
