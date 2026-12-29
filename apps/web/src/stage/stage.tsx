@@ -39,7 +39,7 @@ export function Stage(props: StageProps) {
   const controls = useRef<PointerControls>(null);
   const requestPaint = useRef(() => {});
 
-  useShortcuts(editor, surface, ownsKeyboard, (isDown) => {
+  useShortcuts(editor, ownsKeyboard, (isDown) => {
     if (!controls.current) return;
     controls.current.isSpaceDown = isDown;
     controls.current.updateCursor();

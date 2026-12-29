@@ -18,7 +18,11 @@ export function HomePage({ db }: { db: Database }) {
     const all = await db.boards();
     setBoards(all.sort((a, b) => b.updatedAt - a.updatedAt));
   }, [db]);
-  useEffect(() => void load(), [load]);
+  useEffect(() => {
+    void load();
+    // The board that was just left finishes saving after this page has appeared.
+    return db.onBoardsChange(load);
+  }, [db, load]);
 
   const openFile = async (file: File) => {
     try {
@@ -42,7 +46,6 @@ export function HomePage({ db }: { db: Database }) {
     if (!confirm(`Delete "${name || 'Untitled board'}" from this device? This cannot be undone.`))
       return;
     await db.deleteBoard(id);
-    await load();
   };
 
   return (

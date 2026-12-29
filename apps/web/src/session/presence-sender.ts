@@ -34,6 +34,12 @@ export class PresenceSender {
     this.#request();
   }
 
+  /** Says everything again, to people who have been told that this person left. */
+  resend(): void {
+    this.#last = '';
+    this.#send();
+  }
+
   stop(): void {
     this.#stop();
     if (this.#timer !== null) clearTimeout(this.#timer);

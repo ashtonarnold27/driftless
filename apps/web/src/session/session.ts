@@ -36,6 +36,7 @@ export class BoardSession {
   readonly #listeners = new Set<() => void>();
   readonly #cleanup: (() => void)[] = [];
   #relay: RelayLink | null = null;
+  #recordTimer: ReturnType<typeof setTimeout> | null = null;
   #status: SyncStatus = { relay: null, isSaved: true, saveFailed: false, inSync: false };
 
   private constructor(id: string, db: Database, doc: Doc, disk: Disk, profile: Profile) {
@@ -51,14 +52,25 @@ export class BoardSession {
     const heartbeat = setInterval(() => this.room.heartbeat(), HEARTBEAT);
     // A page can be closed without warning, so save as soon as it is out of sight.
     const onHide = () => {
-      if (document.visibilityState === 'hidden') void disk.save();
+      if (document.visibilityState !== 'hidden') return;
+      void disk.save();
+      void this.#updateRecord();
     };
     document.addEventListener('visibilitychange', onHide);
+    // Without this, others would see the cursor of a closed tab until it timed out. The browser may
+    // also bring a closed page back to life, and then it has to say hello again.
+    const onLeave = () => this.room.setPresence(null);
+    const onReturn = ({ persisted }: PageTransitionEvent) => persisted && this.presence.resend();
+    window.addEventListener('pagehide', onLeave);
+    window.addEventListener('pageshow', onReturn);
     this.#cleanup.push(
       () => clearInterval(heartbeat),
       () => document.removeEventListener('visibilitychange', onHide),
+      () => window.removeEventListener('pagehide', onLeave),
+      () => window.removeEventListener('pageshow', onReturn),
       doc.onChange(({ origin }) => {
-        if (origin !== 'disk') void this.#touch();
+        if (origin !== 'disk')
+          this.#recordTimer ??= setTimeout(() => void this.#updateRecord(), 1000);
         this.#refresh();
       }),
     );
@@ -111,17 +123,14 @@ export class BoardSession {
     for (const stop of this.#cleanup) stop();
     this.editor.dispose();
     this.#listeners.clear();
-    await this.#disk.close();
+    await Promise.all([this.#disk.close(), this.#updateRecord()]);
   }
 
-  #touched = 0;
-
   /** Keeps the list of boards current, without writing to it on every movement of a drag. */
-  async #touch(): Promise<void> {
-    const now = Date.now();
-    if (now - this.#touched < 1000) return;
-    this.#touched = now;
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+  async #updateRecord(): Promise<void> {
+    if (this.#recordTimer === null) return;
+    clearTimeout(this.#recordTimer);
+    this.#recordTimer = null;
     await this.#db.updateBoard(this.id, { name: this.name, updatedAt: Date.now() });
   }
 

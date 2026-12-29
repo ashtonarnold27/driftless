@@ -41,7 +41,8 @@ export function BoardPage({ db, id, isInvited, isStarter }: BoardPageProps) {
       const isShared = record?.shared || isInvited;
       if (isShared && !record?.shared) await db.updateBoard(id, { shared: true });
       if (!record && isStarter) plantStarter(next);
-      if (!record && !isStarter) await db.updateBoard(id, {});
+      // The page can be closed between saving a board and noting its name in the list.
+      if (!record || record.name !== next.name) await db.updateBoard(id, { name: next.name });
       if (relay && isShared) next.goOnline(relay);
       if (isOpen) setSession(next);
     })();

@@ -1,5 +1,5 @@
 import { type Editor, parseClip, type Tool } from '@driftless/board';
-import { type RefObject, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 export const TOOL_KEYS: Readonly<Record<string, Tool>> = {
   v: 'select',
@@ -25,7 +25,6 @@ export const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 export function useShortcuts(
   editor: Editor,
-  surface: RefObject<HTMLElement | null>,
   isActive: boolean,
   onSpace: (isDown: boolean) => void,
 ): void {
@@ -36,13 +35,10 @@ export function useShortcuts(
     if (!isActive) return;
     const abort = new AbortController();
     const { signal } = abort;
-    const isElsewhere = (event: Event) => {
-      const target = event.target as HTMLElement;
-      return (
-        target.closest?.('input, textarea, select, dialog, [contenteditable]') !== null &&
-        target !== surface.current
-      );
-    };
+    // A key pressed with nothing focused comes from the document, which is not an element.
+    const isElsewhere = ({ target }: Event) =>
+      target instanceof Element &&
+      target.closest('input, textarea, select, dialog, [contenteditable]') !== null;
 
     window.addEventListener(
       'keydown',
@@ -50,7 +46,7 @@ export function useShortcuts(
         if (isElsewhere(event)) return;
         if (event.key === ' ') {
           // On a focused button, space means press.
-          if ((event.target as HTMLElement).closest?.('button, a')) return;
+          if (event.target instanceof Element && event.target.closest('button, a')) return;
           event.preventDefault();
           if (!event.repeat) space.current(true);
           return;
@@ -87,7 +83,7 @@ export function useShortcuts(
       { signal },
     );
     return () => abort.abort();
-  }, [editor, surface, isActive]);
+  }, [editor, isActive]);
 }
 
 function pasteText(editor: Editor, text: string): void {

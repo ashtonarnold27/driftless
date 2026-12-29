@@ -20,6 +20,7 @@ export interface DeltaRecord {
 
 export class Database {
   readonly #db: IDBDatabase;
+  readonly #listeners = new Set<() => void>();
 
   private constructor(db: IDBDatabase) {
     this.#db = db;
@@ -40,6 +41,12 @@ export class Database {
       };
       request.onerror = () => reject(request.error);
     });
+  }
+
+  /** Called after the list of boards changes in this tab. */
+  onBoardsChange(listener: () => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
   }
 
   boards(): Promise<BoardRecord[]> {
@@ -69,6 +76,7 @@ export class Database {
       };
       return read;
     });
+    this.#notify();
   }
 
   async deleteBoard(id: string): Promise<void> {
@@ -81,6 +89,7 @@ export class Database {
       };
       return tx.objectStore('boards').delete(id);
     });
+    this.#notify();
   }
 
   async appendDelta(board: string, bytes: Uint8Array): Promise<void> {
@@ -113,6 +122,10 @@ export class Database {
       };
       return rows;
     });
+  }
+
+  #notify(): void {
+    for (const listener of this.#listeners) listener();
   }
 
   #run<T>(
