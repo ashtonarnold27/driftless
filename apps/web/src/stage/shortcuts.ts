@@ -32,6 +32,9 @@ export function useShortcuts(
   const space = useRef(onSpace);
   space.current = onSpace;
 
+  /** After Escape with nothing selected, the next Tab leaves the board. */
+  const isLeaving = useRef(false);
+
   useEffect(() => {
     if (!isActive) return;
     const abort = new AbortController();
@@ -53,10 +56,18 @@ export function useShortcuts(
           if (!event.repeat) space.current(true);
           return;
         }
+        if (event.key === 'Tab') {
+          const isOnBoard = event.target instanceof Element && event.target.matches('.stage');
+          const isStaying = isOnBoard && !isLeaving.current && !event.altKey && !event.ctrlKey;
+          if (isStaying && editor.step(event.shiftKey ? -1 : 1)) event.preventDefault();
+          return;
+        }
+        isLeaving.current = event.key === 'Escape' && editor.selection.size === 0;
         if (handleKey(editor, event)) event.preventDefault();
       },
       { signal },
     );
+    window.addEventListener('focusin', () => (isLeaving.current = false), { signal });
     window.addEventListener('keyup', (event) => event.key === ' ' && space.current(false), {
       signal,
     });
@@ -129,13 +140,16 @@ function handleKey(editor: Editor, event: KeyboardEvent): boolean {
   if (key === 'delete' || key === 'backspace') editor.removeSelected();
   else if (key === 'escape') {
     if (editor.isBusy) editor.cancel();
+    else if (editor.connecting) editor.stopConnecting();
     else if (editor.tool !== 'select') editor.setTool('select');
     else editor.select([]);
-  } else if (key === 'enter') {
+  } else if (key === 'enter' && editor.tool !== 'select') return editor.place();
+  else if (key === 'enter') {
     const [shape, another] = editor.selected();
     if (!shape || another || !isBox(shape)) return false;
     editor.startEditing(shape.id);
-  } else if (key === ']') editor.restack('forward');
+  } else if (key === 'c') return editor.connect();
+  else if (key === ']') editor.restack('forward');
   else if (key === '[') editor.restack('backward');
   else return false;
   return true;

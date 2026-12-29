@@ -65,81 +65,83 @@ export function HomePage({ db }: { db: Database }) {
           </button>
         </nav>
       </header>
-      <section className="hero">
-        <Hero />
-        <div className="hero-words">
-          <h1>A whiteboard that keeps working when the network doesn’t</h1>
-          <p>
-            Everyone draws on their own copy. When copies meet again they merge by themselves, with
-            no conflicts to sort out.
-          </p>
-          <div className="hero-actions">
-            <a className="button primary" href={`#/b/${newBoardId()}`}>
-              New board
-            </a>
-            <a className="button secondary" href="#/lab">
-              Cut the network and see
-            </a>
+      <main className="through">
+        <section className="hero">
+          <Hero />
+          <div className="hero-words">
+            <h1>A whiteboard that keeps working when the network doesn’t</h1>
+            <p>
+              Everyone draws on their own copy. When copies meet again they merge by themselves,
+              with no conflicts to sort out.
+            </p>
+            <div className="hero-actions">
+              <a className="button primary" href={`#/b/${newBoardId()}`}>
+                New board
+              </a>
+              <a className="button secondary" href="#/lab">
+                Cut the network and see
+              </a>
+            </div>
           </div>
-        </div>
-      </section>
-      <section className="shelf">
-        <div className="shelf-head">
-          <h2>On this device</h2>
-          <button type="button" className="secondary" onClick={() => picker.current?.click()}>
-            Open a board file
-          </button>
-          <input
-            ref={picker}
-            type="file"
-            accept={FILE_EXTENSION}
-            hidden
-            onChange={(event) => {
-              const [file] = event.target.files ?? [];
-              event.target.value = '';
-              if (file) void openFile(file);
-            }}
-          />
-        </div>
-        {problem && (
-          <p className="problem" role="alert">
-            {problem}
-          </p>
-        )}
-        <ul className="boards">
-          {boards?.map((board) => (
-            <li key={board.id}>
-              <a href={`#/b/${board.id}`}>
-                <Thumbnail image={board.thumbnail} />
-                <strong>{nameOf(board)}</strong>
-                <small>
-                  {formatDate(board.updatedAt)}
-                  {board.shared && ', shared'}
-                </small>
-              </a>
-              <button
-                type="button"
-                className="quiet"
-                aria-label={`Delete ${nameOf(board)}`}
-                onClick={() => setDoomed(board)}
-              >
-                <Icon name="trash" size={16} />
-              </button>
-            </li>
-          ))}
-          {boards && !boards.some(({ id }) => id === exampleId()) && (
-            <li>
-              <a href="#/example">
-                <span className="thumb thumb-starter">
-                  <Logo size={64} />
-                </span>
-                <strong>A weekend in the Driftless</strong>
-                <small>A finished board to explore</small>
-              </a>
-            </li>
+        </section>
+        <section className="shelf">
+          <div className="shelf-head">
+            <h2>On this device</h2>
+            <button type="button" className="secondary" onClick={() => picker.current?.click()}>
+              Open a board file
+            </button>
+            <input
+              ref={picker}
+              type="file"
+              accept={FILE_EXTENSION}
+              hidden
+              onChange={(event) => {
+                const [file] = event.target.files ?? [];
+                event.target.value = '';
+                if (file) void openFile(file);
+              }}
+            />
+          </div>
+          {problem && (
+            <p className="problem" role="alert">
+              {problem}
+            </p>
           )}
-        </ul>
-      </section>
+          <ul className="boards">
+            {boards?.map((board) => (
+              <li key={board.id}>
+                <a href={`#/b/${board.id}`}>
+                  <Thumbnail image={board.thumbnail} />
+                  <strong>{nameOf(board)}</strong>
+                  <small>
+                    {formatDate(board.updatedAt)}
+                    {board.shared && ', shared'}
+                  </small>
+                </a>
+                <button
+                  type="button"
+                  className="quiet"
+                  aria-label={`Delete ${nameOf(board)}`}
+                  onClick={() => setDoomed(board)}
+                >
+                  <Icon name="trash" size={16} />
+                </button>
+              </li>
+            ))}
+            {boards && !boards.some(({ id }) => id === exampleId()) && (
+              <li>
+                <a href="#/example">
+                  <span className="thumb thumb-starter">
+                    <Logo size={64} />
+                  </span>
+                  <strong>A weekend in the Driftless</strong>
+                  <small>A finished board to explore</small>
+                </a>
+              </li>
+            )}
+          </ul>
+        </section>
+      </main>
       {doomed && (
         <Dialog title={`Delete ${nameOf(doomed)}?`} onClose={() => setDoomed(null)}>
           <p>

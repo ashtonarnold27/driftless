@@ -89,7 +89,16 @@ export function TextField({ editor, theme }: { editor: Editor; theme: ThemeName 
     node.focus({ preventScroll: true });
     node.setSelectionRange(node.value.length, node.value.length);
     remember();
-    return () => clearTimeout(pause.current);
+    const stage = node.closest<HTMLElement>('.stage');
+    return () => {
+      clearTimeout(pause.current);
+      // The field is gone, and with it the place on the page that the keyboard was at.
+      const home: FocusOptions & { focusVisible?: boolean } = {
+        preventScroll: true,
+        focusVisible: false,
+      };
+      if (document.activeElement === document.body) stage?.focus(home);
+    };
   }, [id]);
 
   if (!shape) return null;

@@ -143,7 +143,7 @@ export function StylePanel({ editor, theme }: { editor: Editor; theme: ThemeName
             <button
               key={font}
               type="button"
-              aria-label={`${font} text`}
+              aria-label={`${label}, ${font} text`}
               aria-pressed={now.font === font}
               onClick={() => editor.setStyle({ font })}
             >

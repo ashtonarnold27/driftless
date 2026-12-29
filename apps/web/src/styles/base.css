@@ -12,7 +12,7 @@
   --accent-soft: #dcece4;
   --contour: #b9875a;
   --good: #2c8a5f;
-  --away: #b5651d;
+  --away: #96500f;
   --bad: #c0332b;
   --ui: "Overpass Variable", system-ui, sans-serif;
   --mono: "Overpass Mono Variable", ui-monospace, monospace;
@@ -76,6 +76,23 @@ button:disabled {
 
 a {
   color: inherit;
+}
+
+/* Means something to a screen reader and nothing to the layout. */
+.through {
+  display: contents;
+}
+
+/* There for people who listen to the page. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 :focus-visible {

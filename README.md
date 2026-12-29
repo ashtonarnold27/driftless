@@ -45,6 +45,8 @@ Every board keeps its own past, thinner the longer ago it was. Any moment can be
   even from the [public demo](https://ashtonarnold27.github.io/driftless/), which is only files. A board can
   also travel as a file that merges when it is opened, and tabs find each other by themselves.
   [How](docs/adr/0011-introductions-by-hand.md).
+- **Can be used without a mouse or a screen.** Tab, Enter and C are enough to make a diagram, and a screen
+  reader is told what is on the board and what changes. [How](docs/adr/0014-a-canvas-that-can-be-heard.md).
 - **Exports** PNG and SVG that match the screen.
 
 ## Run it
@@ -124,7 +126,7 @@ npm run load             # a relay full of people
   [Why](docs/adr/0006-tombstones-are-kept.md).
 - **It has not been held in many hands.** The browser tests run in Chromium, Firefox and WebKit, the
   engine of Safari, at the size of a desktop, a phone and a tablet. Real phones, tablets and pens are
-  still untried.
+  still untried, and so is a screen reader in the hands of somebody who needs one.
 
 ## The name
 

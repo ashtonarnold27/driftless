@@ -18,6 +18,7 @@ import {
   zoomAt,
 } from './camera.ts';
 import { type Clip, insertClip, newId, toClip } from './clip.ts';
+import { readingOrder } from './describe.ts';
 import { type Box, curveAt, distance, type Point, round, union } from './geometry.ts';
 import { type Gesture, gestureFor } from './gestures.ts';
 import { BOX_HANDLES, type Handle, handlePosition } from './handles.ts';
@@ -90,6 +91,7 @@ export class Editor {
   #marquee: Box | null = null;
   #guides: readonly Guide[] = [];
   #hint: string | null = null;
+  #connecting: string | null = null;
   #version = 0;
 
   constructor(doc: Doc, measure: Measure, { isReadOnly = false }: EditorOptions = {}) {
@@ -277,9 +279,9 @@ export class Editor {
     return this.#guides;
   }
 
-  /** The shape that an arrow being drawn would stick to. */
+  /** The shape that an arrow being drawn would stick to, or that the next one will start from. */
   get hint(): string | null {
-    return this.#hint;
+    return this.#hint ?? this.#connecting;
   }
 
   get isBusy(): boolean {
@@ -335,6 +337,96 @@ export class Editor {
       this.undoManager.beginGroup();
       this.startEditing(this.create('text', { ...point, y: point.y - 16 }), true);
     } else if (isBox(shape)) this.startEditing(shape.id);
+  }
+
+  // Without a pointer
+
+  /**
+   * Selects the next or previous shape in reading order, and brings it into view. Returns false if
+   * there is none, so that the key can go on to whatever comes after the board.
+   */
+  step(direction: 1 | -1): boolean {
+    const shapes = readingOrder(this.scene);
+    const at = shapes.findLastIndex(({ id }) => this.#selection.has(id));
+    const next = at < 0 && direction < 0 ? undefined : shapes[at + direction];
+    if (!next || this.isReadOnly) return false;
+    if (this.#tool !== 'select') this.setTool('select');
+    this.select([next.id]);
+    this.reveal(next.id);
+    return true;
+  }
+
+  /** Moves the board just far enough to show a shape. */
+  reveal(id: string): void {
+    const box = this.scene.box(id);
+    if (!box) return;
+    const { x, y, w, h } = this.visible;
+    const margin = 24 / this.#camera.zoom;
+    const shift = (start: number, size: number, from: number, room: number) => {
+      const [low, high] = [start - margin - from, start + size + margin - (from + room)];
+      // What does not fit is shown from its beginning.
+      if (low < 0 || size + margin * 2 > room) return low;
+      return Math.max(high, 0);
+    };
+    const { zoom } = this.#camera;
+    this.panBy(-shift(box.x, box.w, x, w) * zoom, -shift(box.y, box.h, y, h) * zoom);
+  }
+
+  /** Puts down a shape of the current tool, in the middle of the view or as near to it as is free. */
+  place(): boolean {
+    const tool = this.#tool;
+    if (tool !== 'text' && !isBox({ kind: tool as Placed['kind'] })) return false;
+    const { w, h } = this.#view;
+    const { zoom } = this.#camera;
+    const middle = { x: w / 2, y: h / 2 };
+    const isFree = (spot: Point) => !this.scene.hit(this.toBoard(spot), 80);
+    const spots = [0, 1, -1, 2, -2].flatMap((row) =>
+      [0, 1, -1, 2, -2].map((column) => ({
+        x: middle.x + column * 240 * zoom,
+        y: middle.y + row * 240 * zoom,
+      })),
+    );
+    const spot = spots.find(isFree) ?? middle;
+    this.pointerDown({ ...spot, pressure: 0.5, device: 'mouse', shift: false, alt: false });
+    this.pointerUp();
+    const [id] = this.#selection;
+    if (id) this.reveal(id);
+    return true;
+  }
+
+  /** The shape that the next arrow will start from. */
+  get connecting(): string | null {
+    return this.#connecting;
+  }
+
+  /**
+   * Draws an arrow between the two selected shapes, in the order in which they were selected. With
+   * one selected, it is remembered as the start, and calling this again with another draws the arrow.
+   */
+  connect(): boolean {
+    if (this.isReadOnly) return false;
+    const ends = [...this.#selection].filter((id) => this.scene.get(id)?.kind !== 'arrow');
+    const [first, second, more] = ends;
+    if (!first || more) return false;
+    const start = this.#connecting;
+    if (!second && (start === null || start === first)) {
+      this.#connecting = start === first ? null : first;
+      this.notify();
+      return true;
+    }
+    const [from, to] = second ? [first, second] : [start as string, first];
+    const end = (id: string) => {
+      const { x, y, w, h } = frameOf(this.scene.get(id) as Placed);
+      return writeEnd({ x: round(x + w / 2), y: round(y + h / 2), target: id, u: 0.5, v: 0.5 });
+    };
+    this.#connecting = null;
+    this.select([this.create('arrow', { x: 0, y: 0 }, { from: end(from), to: end(to) })]);
+    return true;
+  }
+
+  stopConnecting(): void {
+    this.#connecting = null;
+    this.notify();
   }
 
   // Text
@@ -595,6 +687,7 @@ export class Editor {
   #forget(changed: ReadonlySet<string>): void {
     for (const id of changed) {
       if (this.scene.has(id)) continue;
+      if (this.#connecting === id) this.#connecting = null;
       if (this.#editing === id) {
         this.#editing = null;
         // Otherwise whatever this person does next would be undone together with their typing.

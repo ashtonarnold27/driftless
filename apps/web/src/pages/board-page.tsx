@@ -6,6 +6,7 @@ import type { Person } from '../session/people.ts';
 import { loadProfile } from '../session/profile.ts';
 import { Replay } from '../session/replay.ts';
 import { BoardSession } from '../session/session.ts';
+import { Announcer, Outline } from '../stage/narrator.tsx';
 import { Stage } from '../stage/stage.tsx';
 import type { Database } from '../store/database.ts';
 import { Avatars } from '../ui/avatars.tsx';
@@ -174,7 +175,9 @@ function OpenBoard({
           </button>
         </div>
       </header>
-      <ToolRail editor={editor} isAsleep={replay !== null} />
+      <aside className="through" aria-label="Tool rail">
+        <ToolRail editor={editor} isAsleep={replay !== null} />
+      </aside>
       <main
         className="sheet"
         data-following={following !== null || undefined}
@@ -194,6 +197,8 @@ function OpenBoard({
         />
         {!replay && <StylePanel editor={editor} theme={theme} />}
         <EmptyHint session={session} />
+        <Outline editor={shown} label="What is on the board" />
+        <Announcer editor={shown} people={people} />
         {replay && (
           <div className="past">
             <Stage
@@ -306,6 +311,9 @@ const KEY_LIST: readonly (readonly [string, string])[] = [
   ['V H D E', 'Select, pan, draw, erase'],
   ['N R O G', 'Note, rectangle, ellipse, diamond'],
   ['A T', 'Arrow, text'],
+  ['Tab', 'Go to the next shape'],
+  ['Enter', 'Write in it, or put down a new one'],
+  ['C', 'Connect two shapes'],
   ['Space + drag', 'Pan with any tool'],
   ['Ctrl + scroll', 'Zoom'],
   ['Shift + 1', 'Fit everything'],

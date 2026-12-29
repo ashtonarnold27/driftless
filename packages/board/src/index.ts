@@ -8,6 +8,7 @@ export {
   toClip,
 } from './clip.ts';
 export { bendPoint, type Route, routeArrow } from './connector.ts';
+export { describeShape, readingOrder } from './describe.ts';
 export {
   type Drawing,
   type DrawnImage,
