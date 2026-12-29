@@ -6,6 +6,7 @@ import type { BoardSession } from '../session/session.ts';
 import type { Database } from '../store/database.ts';
 import { CopyRow } from '../ui/copy-row.tsx';
 import { Dialog } from '../ui/dialog.tsx';
+import { QrPicture } from '../ui/qr-picture.tsx';
 import { useStatus } from '../ui/status.tsx';
 
 const linkTo = (route: string) => `${location.origin}${location.pathname}#/${route}`;
@@ -52,6 +53,7 @@ export function ShareDialog({
             value={linkTo(`join/${session.id}`)}
             action="Copy link"
           />
+          <QrPicture text={linkTo(`join/${session.id}`)} />
         </>
       )}
       {!relay && canConnectDirectly && <Invite session={session} />}
@@ -162,6 +164,7 @@ function Invite({ session }: { session: BoardSession }) {
           value={linkTo(`meet/${session.id}/${session.invitation?.code}`)}
           action="Copy link"
         />
+        <QrPicture text={linkTo(`meet/${session.id}/${session.invitation?.code}`)} />
       </li>
       <li>
         <label className="field">
