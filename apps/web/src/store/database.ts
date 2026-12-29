@@ -92,10 +92,21 @@ export class Database {
     this.#notify();
   }
 
-  async appendDelta(board: string, bytes: Uint8Array): Promise<void> {
-    await this.#run(['deltas'], 'readwrite', (tx) =>
-      tx.objectStore('deltas').add({ board, bytes }),
-    );
+  /**
+   * Adds a delta to a board. `whole` is called if there is nothing for it to build on, which happens
+   * when another tab has deleted the board, and has to return one that needs nothing before it.
+   */
+  async appendDelta(
+    board: string,
+    bytes: Uint8Array,
+    whole: () => Uint8Array = () => bytes,
+  ): Promise<void> {
+    await this.#run(['deltas'], 'readwrite', (tx) => {
+      const store = tx.objectStore('deltas');
+      const count = store.index('board').count(board);
+      count.onsuccess = () => store.add({ board, bytes: count.result > 0 ? bytes : whole() });
+      return count;
+    });
   }
 
   async deltas(board: string): Promise<Uint8Array[]> {

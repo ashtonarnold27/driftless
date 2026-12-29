@@ -23,6 +23,7 @@ const MAX_MESSAGE = 1024 * 1024;
 /** Somebody this far behind is better off reconnecting, which sends only what they still need. */
 const MAX_BACKLOG = 64 * 1024 * 1024;
 const MAX_PEOPLE = 200;
+const CLOSE_GRACE = 1000;
 /** What one connection may send: a steady rate, and room for a burst when a long absence ends. */
 const BYTES_PER_SECOND = 1024 * 1024;
 const BURST = 40 * 1024 * 1024;
@@ -44,8 +45,9 @@ export async function startRelay(options: RelayOptions): Promise<Relay> {
   });
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE });
   http.on('upgrade', (request, socket, head) => {
-    const { pathname } = new URL(request.url ?? '/', 'http://localhost');
-    const board = /\/sync\/([^/]+)$/.exec(pathname)?.[1] ?? '';
+    socket.on('error', () => socket.destroy());
+    // Not parsed as a URL, because parsing throws for some of what a stranger can send.
+    const board = /\/sync\/([\w-]+)$/.exec(request.url ?? '')?.[1] ?? '';
     if (!isBoardId(board)) {
       socket.end('HTTP/1.1 404 Not Found\r\n\r\n');
       return;
@@ -78,7 +80,13 @@ export async function startRelay(options: RelayOptions): Promise<Relay> {
       clearInterval(heartbeat);
       clearInterval(sweep);
       for (const client of sockets.clients) client.close(1001);
-      await closeServer(http);
+      const closed = closeServer(http);
+      // A laptop that is asleep never answers, and whoever is stopping the relay will not wait long.
+      const impatient = setTimeout(() => {
+        for (const client of sockets.clients) client.terminate();
+      }, CLOSE_GRACE);
+      await closed;
+      clearTimeout(impatient);
       await hub.close();
     },
   };
@@ -125,7 +133,7 @@ export async function startRelay(options: RelayOptions): Promise<Relay> {
     const allow = createAllowance();
     receive = (data) => {
       const bytes = data as Buffer;
-      if (board.isFull) return client.close(CLOSE.full, 'This board is full');
+      if (!board.accepts(bytes)) return client.close(CLOSE.full, 'This board is full');
       if (!allow(bytes.length)) return client.close(CLOSE.tooMuch, 'Sending too fast');
       try {
         connection.receive(bytes);

@@ -1,4 +1,11 @@
-import { type Doc, keyBetween, keysBetween, UndoManager } from '@driftless/crdt';
+import {
+  type Anchor,
+  type Doc,
+  keyBetween,
+  keysBetween,
+  type Stamp,
+  UndoManager,
+} from '@driftless/crdt';
 import {
   type Camera,
   clampZoom,
@@ -48,6 +55,12 @@ export interface PointerInput extends Point {
   readonly device: 'mouse' | 'pen' | 'touch';
   readonly shift: boolean;
   readonly alt: boolean;
+}
+
+/** One character of a text: which one it is, and how many UTF-16 units it takes. */
+export interface Letter {
+  readonly stamp: Stamp;
+  readonly size: number;
 }
 
 export type Alignment = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';
@@ -363,6 +376,38 @@ export class Editor {
     });
   }
 
+  /**
+   * Applies a change that was worked out against an older state of the text. An input method holds on
+   * to the text field while a word is being composed, and others may have typed in the meantime.
+   * Returns the place just after the change.
+   */
+  editOlderText(id: string, older: readonly Letter[], change: TextChange): Anchor {
+    const { at, removed, inserted } = change;
+    let position = 0;
+    let caret: Anchor = null;
+    const gone: Stamp[] = [];
+    for (const { stamp, size } of older) {
+      if (position + size <= at) caret = stamp;
+      else if (position < at + removed) gone.push(stamp);
+      position += size;
+    }
+    this.#write(() => {
+      this.doc.removeChars(id, 'text', gone);
+      const start = caret ?? { clock: 0, replica: 0 };
+      if (inserted) caret = this.doc.insertTextBeside(id, 'text', start, inserted).at(-1) ?? caret;
+    });
+    return caret;
+  }
+
+  /** The letters of a text as they are now, for `editOlderText` to refer to later. */
+  letters(id: string): Letter[] {
+    const text = this.doc.text(id, 'text');
+    return (text?.range(0, text.toString().length) ?? []).map(({ stamp, char }) => ({
+      stamp,
+      size: char?.length ?? 0,
+    }));
+  }
+
   // Changing the board
 
   undo(): void {
@@ -446,6 +491,11 @@ export class Editor {
 
   paste(clip: Clip, offset: Point = { x: 24, y: 24 }): void {
     this.setTool('select');
+    this.insert(clip, offset);
+  }
+
+  /** Adds copies and selects them, without disturbing a gesture that is under way. */
+  insert(clip: Clip, offset: Point): void {
     this.select(insertClip(this.doc, this.scene, clip, offset));
   }
 
@@ -541,7 +591,11 @@ export class Editor {
   #forget(changed: ReadonlySet<string>): void {
     for (const id of changed) {
       if (this.scene.has(id)) continue;
-      if (this.#editing === id) this.#editing = null;
+      if (this.#editing === id) {
+        this.#editing = null;
+        // Otherwise whatever this person does next would be undone together with their typing.
+        this.undoManager.endGroup();
+      }
       if (this.#selection.has(id)) {
         this.#selection = new Set([...this.#selection].filter((other) => other !== id));
       }

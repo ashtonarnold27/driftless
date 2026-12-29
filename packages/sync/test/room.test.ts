@@ -69,6 +69,16 @@ describe('rooms', () => {
     expect(left.inSync && right.inSync).toBe(true);
   });
 
+  it('sends what is missing once, however slow the wire', () => {
+    const { time, rooms, join, bytes } = setup(2);
+    const [a, b] = rooms;
+    a.doc.insertText('n', 't', 0, 'x'.repeat(10_000));
+    join(a, b, { latency: 200 });
+    time.advance(2000);
+    expect(b.doc.text('n', 't')?.toString()).toHaveLength(10_000);
+    expect(bytes.sent).toBeLessThan(11_000);
+  });
+
   it('merges work done on both sides of a cut wire', () => {
     const { time, rooms, join } = setup(2);
     const [a, b] = rooms;

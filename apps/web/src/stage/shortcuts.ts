@@ -45,9 +45,10 @@ export function useShortcuts(
       'keydown',
       (event) => {
         if (isElsewhere(event)) return;
+        // On a focused button, these keys mean press.
+        const isPress = event.key === ' ' || event.key === 'Enter';
+        if (isPress && event.target instanceof Element && event.target.closest('button, a')) return;
         if (event.key === ' ') {
-          // On a focused button, space means press.
-          if (event.target instanceof Element && event.target.closest('button, a')) return;
           event.preventDefault();
           if (!event.repeat) space.current(true);
           return;

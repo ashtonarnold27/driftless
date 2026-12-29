@@ -36,6 +36,7 @@ export class BoardSession {
   readonly #listeners = new Set<() => void>();
   readonly #cleanup: (() => void)[] = [];
   #relay: RelayLink | null = null;
+  #isClosed = false;
   #recordTimer: ReturnType<typeof setTimeout> | null = null;
   #status: SyncStatus = { relay: null, isSaved: true, saveFailed: false, inSync: false };
 
@@ -107,7 +108,7 @@ export class BoardSession {
   }
 
   goOnline(relay: string): void {
-    if (this.#relay) return;
+    if (this.#relay || this.#isClosed) return;
     this.#relay = new RelayLink(relayUrl(relay, this.id), this.room, () => this.#refresh());
     // Agreement with the relay is reached by messages, not by changes here, so look again shortly.
     const timer = setInterval(() => this.#refresh(), 500);
@@ -116,6 +117,7 @@ export class BoardSession {
   }
 
   async close(): Promise<void> {
+    this.#isClosed = true;
     this.editor.stopEditing();
     this.presence.stop();
     this.room.dispose();

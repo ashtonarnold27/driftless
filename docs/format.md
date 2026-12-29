@@ -62,7 +62,7 @@ One byte for the type, then:
 
 | Type        | Contents                                                                     |
 | ----------- | ---------------------------------------------------------------------------- |
-| 1, have     | A byte saying whether an answer is wanted, `vector`                          |
+| 1, have     | `vector`                                                                     |
 | 2, delta    | A delta                                                                      |
 | 3, presence | `uint` replica, `uint` clock, a JSON `string`                                |
 | 4, part     | `uint` message number, `uint` index, `uint` count, then a piece of a message |

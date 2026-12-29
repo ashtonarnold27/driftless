@@ -1,3 +1,4 @@
+import { newId } from '@driftless/board';
 import type { Connection, Room } from '@driftless/sync';
 
 interface TabMessage {
@@ -10,7 +11,7 @@ interface TabMessage {
 
 /** Connects a room to the same board in other tabs. It needs no server and works offline. */
 export function connectTabs(room: Room, board: string): () => void {
-  const self = crypto.randomUUID();
+  const self = newId();
   const channel = new BroadcastChannel(`driftless:${board}`);
   const peers = new Map<string, Connection>();
   const post = (message: Omit<TabMessage, 'from'>) =>

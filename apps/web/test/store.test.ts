@@ -70,6 +70,20 @@ describe('disk', () => {
     expect([...again.entities.keys()].sort()).toEqual(['first', 'second']);
   });
 
+  it('keeps a board whole when it was deleted in one tab and is still open in another', async () => {
+    const db = await open();
+    const doc = new Doc();
+    const disk = await Disk.attach(db, 'b', doc);
+    doc.set('first', 'v', 1);
+    await disk.save();
+    await db.deleteBoard('b');
+    doc.set('second', 'v', 2);
+    await disk.save();
+    const again = new Doc();
+    await Disk.attach(db, 'b', again);
+    expect([...again.entities.keys()].sort()).toEqual(['first', 'second']);
+  });
+
   it('forgets a deleted board and leaves the others', async () => {
     const db = await open();
     for (const board of ['one', 'two']) {

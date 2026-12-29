@@ -53,7 +53,7 @@ export class Room {
   connect(send: (bytes: Uint8Array<ArrayBuffer>) => void): Connection {
     const connection = new Connection(this, send);
     this.#connections.add(connection);
-    connection.probe(true);
+    connection.probe();
     for (const presence of this.presence.snapshot())
       connection.post({ type: 'presence', presence });
     return connection;
@@ -155,11 +155,10 @@ export class Connection {
     if (message.type === 'have') {
       this.#theirs = message.vector;
       this.#sendMissing();
-      if (message.wantsReply) this.probe(false);
     } else if (message.type === 'delta') {
       const result = this.#room.doc.merge(message.delta, this);
       // Something before this went missing. Saying what we have makes the other side fill it in.
-      if (result === 'gap') this.probe(false);
+      if (result === 'gap') this.probe();
       else this.#theirs?.merge(message.delta.to);
     } else if (message.type === 'part') {
       const whole = this.#assemble(message);
@@ -171,8 +170,9 @@ export class Connection {
     }
   }
 
-  probe(wantsReply: boolean): void {
-    this.post({ type: 'have', vector: this.#room.doc.vector, wantsReply });
+  /** Says what we have. Both sides do this on meeting, and each answers with what the other lacks. */
+  probe(): void {
+    this.post({ type: 'have', vector: this.#room.doc.vector });
   }
 
   heartbeat(): void {
@@ -183,7 +183,7 @@ export class Connection {
       return;
     }
     this.#arriving = null;
-    this.probe(false);
+    this.probe();
   }
 
   /** Collects the parts of one long message, and returns it once they are all here. */

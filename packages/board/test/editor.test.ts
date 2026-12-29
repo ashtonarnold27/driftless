@@ -269,3 +269,64 @@ describe('arranging', () => {
     ]);
   });
 });
+
+describe('things that used to go wrong', () => {
+  it('drags a copy all the way with alt held down', () => {
+    const editor = createEditor();
+    const id = draw(editor, 'rect', [100, 100], [200, 200]);
+    editor.setStyle({ fill: 'tint' });
+    drag(editor, [150, 150], [450, 150], { alt: true });
+    expect(box(editor, id)).toEqual([100, 100, 100, 100]);
+    expect(box(editor, [...editor.selection][0] as string)).toEqual([400, 100, 100, 100]);
+    editor.undo();
+    expect(editor.scene.size).toBe(1);
+  });
+
+  it('copies an arrow from where it is, not from where it was drawn', () => {
+    const editor = createEditor();
+    const target = draw(editor, 'rect', [100, 100], [200, 200]);
+    editor.setStyle({ fill: 'tint' });
+    const arrow = draw(editor, 'arrow', [150, 150], [500, 150]);
+    editor.select([target]);
+    editor.nudge(0, 1000);
+    const before = editor.scene.get(arrow);
+    editor.select([arrow]);
+    editor.duplicate();
+    const [copy] = editor.selected();
+    if (before?.kind !== 'arrow' || copy?.kind !== 'arrow') throw new Error('Expected arrows');
+    expect(copy.route.start.y).toBeCloseTo(before.route.start.y + 24, 0);
+  });
+
+  it('starts a new step of undo when somebody deletes the note being written', () => {
+    const editor = createEditor();
+    const other = createEditor(new Doc(2));
+    const note = draw(editor, 'note', [300, 300], [300, 300]);
+    editor.stopEditing();
+    const rect = draw(editor, 'rect', [500, 100], [600, 200]);
+    other.doc.merge(editor.doc.deltaSince(other.doc.vector));
+    editor.startEditing(note);
+    other.remove([note]);
+    editor.doc.merge(other.doc.deltaSince(editor.doc.vector));
+    expect(editor.editing).toBeNull();
+    editor.select([rect]);
+    editor.nudge(10, 0);
+    editor.nudge(10, 0);
+    editor.undo();
+    expect(box(editor, rect)).toEqual([510, 100, 100, 100]);
+  });
+
+  it('keeps what others typed while a word was being composed', () => {
+    const editor = createEditor();
+    const note = draw(editor, 'note', [300, 300], [300, 300]);
+    type(editor, 'plan');
+    const letters = editor.letters(note);
+    editor.doc.insertText(note, 'text', 4, ' B');
+    editor.doc.insertText(note, 'text', 0, 'our ');
+    const change = diffText('plan', 'pあn', 2);
+    if (!change) throw new Error('Expected a change');
+    const caret = editor.editOlderText(note, letters, change);
+    const text = editor.doc.text(note, 'text');
+    expect(text?.toString()).toBe('our pあn B');
+    expect(text?.offsetOf(caret)).toBe(6);
+  });
+});

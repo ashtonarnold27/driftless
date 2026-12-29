@@ -1,4 +1,4 @@
-import { type Camera, COLORS, type ColorName, type Point } from '@driftless/board';
+import { type Camera, COLORS, type ColorName, clampZoom, type Point } from '@driftless/board';
 import type { ReplicaId } from '@driftless/crdt';
 import type { Room } from '@driftless/sync';
 
@@ -46,5 +46,5 @@ function readPoint(value: unknown): Point | null {
 function readCamera(value: unknown): Camera {
   const point = readPoint(value) ?? { x: 0, y: 0 };
   const { zoom } = (value ?? {}) as Partial<Camera>;
-  return { ...point, zoom: Number.isFinite(zoom) ? (zoom as number) : 1 };
+  return { ...point, zoom: clampZoom(Number.isFinite(zoom) ? (zoom as number) : 1) };
 }

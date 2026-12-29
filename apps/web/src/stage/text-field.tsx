@@ -2,6 +2,7 @@ import {
   type BoxShape,
   diffText,
   type Editor,
+  type Letter,
   LINE_HEIGHT,
   THEMES,
   type ThemeName,
@@ -22,7 +23,8 @@ const PAUSE = 900;
 export function TextField({ editor, theme }: { editor: Editor; theme: ThemeName }) {
   const id = editor.editing as string;
   const field = useRef<HTMLTextAreaElement>(null);
-  const isComposing = useRef(false);
+  /** While an input method is composing: the text as it was when that began. */
+  const composing = useRef<{ text: string; letters: Letter[] } | null>(null);
   const selection = useRef<{ start: Anchor; end: Anchor }>({ start: null, end: null });
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
   const shape = editor.scene.get(id) as BoxShape | undefined;
@@ -31,7 +33,7 @@ export function TextField({ editor, theme }: { editor: Editor; theme: ThemeName 
   const remember = () => {
     const node = field.current;
     const sequence = editor.doc.text(id, 'text');
-    if (!node || !sequence || isComposing.current) return;
+    if (!node || !sequence || composing.current) return;
     selection.current = {
       start: sequence.anchorAt(node.selectionStart),
       end: sequence.anchorAt(node.selectionEnd),
@@ -49,16 +51,35 @@ export function TextField({ editor, theme }: { editor: Editor; theme: ThemeName 
     pause.current = setTimeout(() => editor.pauseTyping(), PAUSE);
   };
 
-  // Text also changes because of others. Put it in without losing this person's place, but not in
-  // the middle of composing a character, which would break the input method.
-  useLayoutEffect(() => {
+  const commitComposed = () => {
     const node = field.current;
-    if (!node || isComposing.current || node.value === text) return;
-    node.value = text;
+    const before = composing.current;
+    composing.current = null;
+    if (!node || !before) return;
+    const change = diffText(before.text, node.value, node.selectionEnd);
+    if (!change) return;
+    const caret = editor.editOlderText(id, before.letters, change);
+    selection.current = { start: caret, end: caret };
+    show(editor.doc.text(id, 'text')?.toString() ?? '');
+    clearTimeout(pause.current);
+    pause.current = setTimeout(() => editor.pauseTyping(), PAUSE);
+  };
+
+  /** Puts text in the field without losing this person's place in it. */
+  const show = (next: string) => {
+    const node = field.current;
     const sequence = editor.doc.text(id, 'text');
-    if (!sequence) return;
+    if (!node || node.value === next) return;
+    node.value = next;
     const { start, end } = selection.current;
-    node.setSelectionRange(sequence.offsetOf(start), sequence.offsetOf(end));
+    if (sequence) node.setSelectionRange(sequence.offsetOf(start), sequence.offsetOf(end));
+  };
+
+  // Text also changes because of others. Put it in, but not in
+  // the middle of composing a character, which would break the input method.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `show` reads only refs and the document
+  useLayoutEffect(() => {
+    if (!composing.current) show(text);
   }, [editor, id, text]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once for each shape edited
@@ -105,16 +126,13 @@ export function TextField({ editor, theme }: { editor: Editor; theme: ThemeName 
           whiteSpace: isPlain && shape.wrap === null ? 'pre' : 'pre-wrap',
         }}
         onInput={() => {
-          if (!isComposing.current) commit();
+          if (!composing.current) commit();
         }}
         onSelect={remember}
-        onCompositionStart={() => {
-          isComposing.current = true;
+        onCompositionStart={(event) => {
+          composing.current = { text: event.currentTarget.value, letters: editor.letters(id) };
         }}
-        onCompositionEnd={() => {
-          isComposing.current = false;
-          commit();
-        }}
+        onCompositionEnd={commitComposed}
         onKeyDown={(event) => {
           event.stopPropagation();
           const isCommand = event.ctrlKey || event.metaKey;

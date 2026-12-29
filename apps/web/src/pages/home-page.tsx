@@ -33,6 +33,7 @@ export function HomePage({ db }: { db: Database }) {
       const disk = await Disk.attach(db, board, doc);
       doc.merge(delta);
       await disk.close();
+      if (disk.error) throw new Error('There is no room to store this board in this browser');
       const name = doc.get('board', 'name');
       await db.updateBoard(board, {
         name: typeof name === 'string' ? name : '',

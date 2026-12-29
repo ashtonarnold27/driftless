@@ -53,6 +53,8 @@ export function Stage(props: StageProps) {
     const painter = new Painter(shapes.current);
     const overlay = new Overlay(marks.current);
     let request = 0;
+    let ratio = 1;
+    let density: MediaQueryList | null = null;
     let isReady = false;
     let isStale = true;
     let painted = '';
@@ -62,7 +64,7 @@ export function Stage(props: StageProps) {
     const paint = (time: number) => {
       request = 0;
       const { theme: name, showGrid = true, onPeople } = latest.current;
-      const ratio = window.devicePixelRatio || 1;
+      if (window.devicePixelRatio !== ratio) fitCanvases();
       const { camera, view, editing } = editor;
       const key = [
         camera.x,
@@ -95,15 +97,28 @@ export function Stage(props: StageProps) {
     };
     requestPaint.current = schedule;
 
-    const resize = new ResizeObserver(() => {
+    const fitCanvases = () => {
       const { width, height } = element.getBoundingClientRect();
-      const ratio = window.devicePixelRatio || 1;
+      ratio = window.devicePixelRatio || 1;
       for (const canvas of canvases) {
         canvas.width = Math.round(width * ratio);
         canvas.height = Math.round(height * ratio);
       }
       painter.reset();
       isStale = true;
+      // Moving a window to a sharper screen changes this and not its size. The query can only ask
+      // about one value, so it has to be made anew each time.
+      density?.removeEventListener('change', onDensity);
+      density = matchMedia(`(resolution: ${ratio}dppx)`);
+      density.addEventListener('change', onDensity);
+      return { width, height };
+    };
+    const onDensity = () => {
+      fitCanvases();
+      schedule();
+    };
+    const resize = new ResizeObserver(() => {
+      const { width, height } = fitCanvases();
       editor.resize({ w: width, h: height });
       if (!isReady) latest.current.onReady?.();
       isReady = true;
@@ -152,6 +167,7 @@ export function Stage(props: StageProps) {
       isMounted = false;
       cancelAnimationFrame(request);
       resize.disconnect();
+      density?.removeEventListener('change', onDensity);
       pointer.dispose();
       controls.current = null;
       for (const stop of stops) stop();

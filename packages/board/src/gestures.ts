@@ -136,7 +136,7 @@ function moveGesture(editor: Editor, input: PointerInput, click?: () => void): G
     moving = true;
     if (copy) {
       const clip = editor.copy();
-      if (clip) editor.paste(clip, { x: 0, y: 0 });
+      if (clip) editor.insert(clip, { x: 0, y: 0 });
       shapes = editor.selected();
     }
     frame = union(shapes.map(frameOf));

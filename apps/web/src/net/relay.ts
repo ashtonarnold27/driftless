@@ -4,6 +4,8 @@ export type RelayState = 'connecting' | 'online' | 'offline';
 
 const FIRST_RETRY = 500;
 const LAST_RETRY = 30_000;
+/** A relay that turns somebody away does so at once, after the connection has opened. */
+const SETTLED = 10_000;
 
 /**
  * Connects a room to a relay and keeps trying for as long as the board is open. There is nothing to
@@ -57,8 +59,11 @@ export class RelayLink {
     const socket = new WebSocket(this.#url);
     socket.binaryType = 'arraybuffer';
     this.#socket = socket;
+    let settled: ReturnType<typeof setTimeout> | undefined;
     socket.onopen = () => {
-      this.#delay = FIRST_RETRY;
+      settled = setTimeout(() => {
+        this.#delay = FIRST_RETRY;
+      }, SETTLED);
       this.#connection = this.#room.connect((bytes) => {
         if (socket.readyState === WebSocket.OPEN) socket.send(bytes);
       });
@@ -73,6 +78,7 @@ export class RelayLink {
     };
     // An error is always followed by a close, so this is the only place that needs to react.
     socket.onclose = () => {
+      clearTimeout(settled);
       if (socket !== this.#socket) return;
       this.#drop();
       if (this.#closed) return;

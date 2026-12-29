@@ -2,7 +2,7 @@ import { type Doc, keysBetween, type Value } from '@driftless/crdt';
 import { type Point, round } from './geometry.ts';
 import { toBase64 } from './image.ts';
 import type { Placed, Scene } from './scene.ts';
-import { readShape } from './shape.ts';
+import { readShape, writeEnd } from './shape.ts';
 
 /** Shapes as plain JSON, for the clipboard, duplicates and starter boards. */
 export interface Clip {
@@ -29,11 +29,18 @@ const ID_LETTERS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 export function toClip(scene: Scene, shapes: readonly Placed[]): Clip {
   return {
     type: 'driftless/shapes',
-    shapes: shapes.map(({ id }) => {
+    shapes: shapes.map((shape) => {
+      const { id } = shape;
       const entity = scene.doc.entities.get(id);
       const fields: Record<string, ClipValue> = {};
       for (const [key, { value }] of entity?.registers ?? []) {
         if (value !== undefined && key !== 'z') fields[key] = encode(value);
+      }
+      if (shape.kind === 'arrow') {
+        // What is stored is where an end was put, and what it sticks to may have moved since.
+        const { start, end } = shape.route;
+        fields.from = encode(writeEnd({ ...shape.from, x: round(start.x), y: round(start.y) }));
+        fields.to = encode(writeEnd({ ...shape.to, x: round(end.x), y: round(end.y) }));
       }
       const text = entity?.texts.get('text')?.toString();
       return text ? { id, fields, text } : { id, fields };

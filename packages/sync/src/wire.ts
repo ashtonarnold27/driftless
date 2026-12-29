@@ -17,7 +17,7 @@ import {
  */
 export type Message =
   /** "This is everything I have." The other side answers with whatever is missing. */
-  | { readonly type: 'have'; readonly vector: VersionVector; readonly wantsReply: boolean }
+  | { readonly type: 'have'; readonly vector: VersionVector }
   | { readonly type: 'delta'; readonly delta: Delta }
   | { readonly type: 'presence'; readonly presence: PresenceUpdate }
   /** A piece of a message that was too long to send in one go. */
@@ -51,7 +51,6 @@ export function encodeMessage(message: Message): Uint8Array<ArrayBuffer> {
   const out = new ByteWriter();
   out.byte(TYPE[message.type]);
   if (message.type === 'have') {
-    out.byte(message.wantsReply ? 1 : 0);
     writeVector(out, message.vector);
   } else if (message.type === 'delta') {
     out.raw(encodeDelta(message.delta));
@@ -68,13 +67,15 @@ export function encodeMessage(message: Message): Uint8Array<ArrayBuffer> {
   return out.finish();
 }
 
+/** Whether a message brings anything that has to be stored, without reading all of it. */
+export function carriesChanges(bytes: Uint8Array): boolean {
+  return bytes[0] === TYPE.delta || bytes[0] === TYPE.part;
+}
+
 export function decodeMessage(bytes: Uint8Array): Message {
   const input = new ByteReader(bytes);
   const type = input.byte();
-  if (type === TYPE.have) {
-    const wantsReply = input.byte() === 1;
-    return { type: 'have', wantsReply, vector: readVector(input) };
-  }
+  if (type === TYPE.have) return { type: 'have', vector: readVector(input) };
   if (type === TYPE.delta) return { type: 'delta', delta: decodeDelta(input.rest()) };
   if (type === TYPE.presence) {
     if (bytes.length > MAX_PRESENCE) throw new Error('Presence is too large');
@@ -88,6 +89,7 @@ export function decodeMessage(bytes: Uint8Array): Message {
   if (type === TYPE.part) {
     const [message, index, count] = [input.uint(), input.uint(), input.uint()];
     if (count > MAX_PARTS || index >= count) throw new Error('Part out of range');
+    if (input.remaining > PART_SIZE) throw new Error('Part is too long');
     return { type: 'part', message, index, count, bytes: input.rest() };
   }
   throw new Error(`Unknown message type ${type}`);

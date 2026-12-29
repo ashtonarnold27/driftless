@@ -28,6 +28,7 @@ export interface BoardPageProps {
 
 export function BoardPage({ db, id, isInvited, isStarter }: BoardPageProps) {
   const [session, setSession] = useState<BoardSession | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
     let isOpen = true;
@@ -45,7 +46,9 @@ export function BoardPage({ db, id, isInvited, isStarter }: BoardPageProps) {
       if (!record || record.name !== next.name) await db.updateBoard(id, { name: next.name });
       if (relay && isShared) next.goOnline(relay);
       if (isOpen) setSession(next);
-    })();
+    })().catch((error: unknown) => {
+      if (isOpen) setFailure(error instanceof Error ? error.message : String(error));
+    });
     return () => {
       isOpen = false;
       setSession(null);
@@ -58,6 +61,17 @@ export function BoardPage({ db, id, isInvited, isStarter }: BoardPageProps) {
     };
   }, [db, id, isInvited, isStarter]);
 
+  if (failure) {
+    return (
+      <main className="failure">
+        <h1>This board could not be opened</h1>
+        <p>
+          Nothing has been deleted. Reload to try again, or go back to <a href="#/">all boards</a>.
+        </p>
+        <small>{failure}</small>
+      </main>
+    );
+  }
   return session ? <OpenBoard key={id} db={db} session={session} /> : <div className="board" />;
 }
 
@@ -201,6 +215,7 @@ function ShareDialog({
   const [profile, setProfile] = useState(loadProfile);
   const [isShared, setIsShared] = useState(session.status.relay !== null);
   const [isCopied, setIsCopied] = useState(false);
+  const linkField = useRef<HTMLInputElement>(null);
   const link = `${location.origin}${location.pathname}#/join/${session.id}`;
 
   const share = async () => {
@@ -210,8 +225,13 @@ function ShareDialog({
     await db.updateBoard(session.id, { shared: true });
   };
   const copy = async () => {
-    await navigator.clipboard.writeText(link);
-    setIsCopied(true);
+    try {
+      await navigator.clipboard.writeText(link);
+      setIsCopied(true);
+    } catch {
+      // Not allowed, or missing because the page came over plain HTTP. The link is there to copy.
+      linkField.current?.select();
+    }
   };
 
   return (
@@ -245,6 +265,7 @@ function ShareDialog({
           <p>Anyone with this link can open and edit the board.</p>
           <div className="copy-row">
             <input
+              ref={linkField}
               readOnly
               value={link}
               aria-label="Link to this board"

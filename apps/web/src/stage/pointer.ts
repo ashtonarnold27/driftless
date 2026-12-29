@@ -75,6 +75,9 @@ export class PointerControls {
     const input = this.#read(event);
     if (event.pointerType === 'pen') this.#hasPen = true;
     if (event.pointerType === 'touch') {
+      // A hand resting beside the pen, or a third finger during a pinch, is not meant as anything.
+      const isOtherDevice = this.#active !== null && !this.#touches.has(this.#active);
+      if (isOtherDevice || this.#pinch) return;
       this.#touches.set(event.pointerId, input);
       if (this.#touches.size === 2) {
         // A second finger means the first one was the start of a pinch and not of a drawing.

@@ -77,7 +77,9 @@ export class Disk {
     const bytes = encodeDelta(this.#doc.deltaSince(this.#saved, changed));
     this.#changed.clear();
     try {
-      await this.#db.appendDelta(this.#board, bytes);
+      await this.#db.appendDelta(this.#board, bytes, () =>
+        encodeDelta(this.#doc.deltaSince(new VersionVector())),
+      );
       this.#saved = target;
       this.#error = null;
       this.#rows++;
