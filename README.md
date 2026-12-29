@@ -20,6 +20,12 @@ wrote it, which is all there is to the decision.
 
 ![Two copies are typed in while disconnected, then joined, and agree](docs/images/lab.gif)
 
+## See it remember
+
+Every board keeps its own past, thinner the longer ago it was. Any moment can be brought back.
+
+![The example board is played from its first contour line to its last arrow](docs/images/history.gif)
+
 ## What it does
 
 - **Works offline.** Boards live in the browser. The network is only ever used to share them.
