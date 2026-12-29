@@ -91,6 +91,13 @@ writes twice, which costs nothing when merged, and means that no tab depends on 
 The app itself is kept by a [service worker](../apps/web/worker.js), so a board opens with no network
 at all and does not only survive losing one.
 
+## Straight to another browser
+
+Without a relay, two browsers connect over WebRTC, which the people introduce to each other by exchanging
+a link and a reply of about 120 characters. The connection carries exactly what passes between two tabs, in
+smaller parts. Whoever is connected to two people passes changes on between them.
+([Decision 11](adr/0011-introductions-by-hand.md).)
+
 ## The relay
 
 One Node process with one dependency, `ws`. It is an always-on copy of the board that cannot read it.

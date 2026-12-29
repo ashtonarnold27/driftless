@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { BoardSession, SyncStatus } from '../session/session.ts';
 
-function describe({ relay, isSaved, saveFailed, inSync }: SyncStatus): {
+function describe({ relay, direct, isCutOff, isSaved, saveFailed, inSync }: SyncStatus): {
   tone: 'good' | 'busy' | 'away' | 'bad';
   label: string;
   detail: string;
@@ -27,6 +27,22 @@ function describe({ relay, isSaved, saveFailed, inSync }: SyncStatus): {
       ? { tone: 'good', label: 'Live', detail: 'Everyone on the board has your changes.' }
       : { tone: 'good', label: 'Live', detail: 'Sending your changes.' };
   }
+  if (direct > 0) {
+    const whom = direct === 1 ? 'one other browser' : `${direct} other browsers`;
+    return {
+      tone: 'good',
+      label: 'Live',
+      detail: `Connected directly to ${whom}. ${inSync ? 'They have your changes.' : 'Sending your changes.'}`,
+    };
+  }
+  if (isCutOff) {
+    return {
+      tone: 'away',
+      label: 'Working offline',
+      detail:
+        'The other browser has gone. Your changes are saved here, and merge when you reconnect.',
+    };
+  }
   return isSaved
     ? {
         tone: 'good',
@@ -36,12 +52,15 @@ function describe({ relay, isSaved, saveFailed, inSync }: SyncStatus): {
     : { tone: 'good', label: 'On this device', detail: 'Saving in this browser.' };
 }
 
-export function Status({ session }: { session: BoardSession }) {
-  const status = useSyncExternalStore(
+export function useStatus(session: BoardSession): SyncStatus {
+  return useSyncExternalStore(
     (listener) => session.onStatus(listener),
     () => session.status,
   );
-  const { tone, label, detail } = describe(status);
+}
+
+export function Status({ session }: { session: BoardSession }) {
+  const { tone, label, detail } = describe(useStatus(session));
   return (
     <p className="status" data-tone={tone} title={detail} role="status">
       {label}

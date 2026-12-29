@@ -1,6 +1,7 @@
 import { Editor } from '@driftless/board';
 import { Doc } from '@driftless/crdt';
 import { Room } from '@driftless/sync';
+import { DirectLink } from '../net/direct.ts';
 import { RelayLink, type RelayState } from '../net/relay.ts';
 import { connectTabs } from '../net/tabs.ts';
 import { measureText } from '../stage/measure.ts';
@@ -18,9 +19,13 @@ const HEARTBEAT = 10_000;
 export interface SyncStatus {
   /** Null while the board has not been shared. */
   readonly relay: RelayState | null;
+  /** Open connections straight to other browsers. */
+  readonly direct: number;
+  /** There was such a connection, and now there is none. */
+  readonly isCutOff: boolean;
   readonly isSaved: boolean;
   readonly saveFailed: boolean;
-  /** Everything here has reached the relay. */
+  /** Everything here has reached the relay, or whoever is connected directly. */
   readonly inSync: boolean;
 }
 
@@ -36,9 +41,20 @@ export class BoardSession {
   readonly #listeners = new Set<() => void>();
   readonly #cleanup: (() => void)[] = [];
   #relay: RelayLink | null = null;
+  #invitation: { link: DirectLink; code: string } | null = null;
+  readonly #direct = new Set<DirectLink>();
+  #hadDirect = false;
+  #watcher: ReturnType<typeof setInterval> | null = null;
   #isClosed = false;
   #recordTimer: ReturnType<typeof setTimeout> | null = null;
-  #status: SyncStatus = { relay: null, isSaved: true, saveFailed: false, inSync: false };
+  #status: SyncStatus = {
+    relay: null,
+    direct: 0,
+    isCutOff: false,
+    isSaved: true,
+    saveFailed: false,
+    inSync: false,
+  };
 
   private constructor(id: string, db: Database, doc: Doc, disk: Disk, profile: Profile) {
     this.id = id;
@@ -60,7 +76,11 @@ export class BoardSession {
     document.addEventListener('visibilitychange', onHide);
     // Without this, others would see the cursor of a closed tab until it timed out. The browser may
     // also bring a closed page back to life, and then it has to say hello again.
-    const onLeave = () => this.room.setPresence(null);
+    const onLeave = () => {
+      this.room.setPresence(null);
+      // Without this the other side would take half a minute to notice.
+      for (const link of this.#direct) link.close();
+    };
     const onReturn = ({ persisted }: PageTransitionEvent) => persisted && this.presence.resend();
     window.addEventListener('pagehide', onLeave);
     window.addEventListener('pageshow', onReturn);
@@ -110,9 +130,41 @@ export class BoardSession {
   goOnline(relay: string): void {
     if (this.#relay || this.#isClosed) return;
     this.#relay = new RelayLink(relay, this.id, this.room, () => this.#refresh());
-    // Agreement with the relay is reached by messages, not by changes here, so look again shortly.
-    const timer = setInterval(() => this.#refresh(), 500);
-    this.#cleanup.push(() => clearInterval(timer));
+    this.#watch();
+  }
+
+  /** An invitation that nobody has answered yet. It outlives the dialog that made it. */
+  get invitation(): { link: DirectLink; code: string } | null {
+    return this.#invitation?.link.state === 'waiting' ? this.#invitation : null;
+  }
+
+  /** Starts a direct connection. The code in `invitation` is then ready to send to somebody. */
+  async invite(): Promise<void> {
+    this.invitation?.link.close();
+    this.#invitation = await this.#adopt((refresh) => DirectLink.invite(this.room, refresh));
+  }
+
+  /** Takes up somebody's invitation. Resolves to the code to send back to them. */
+  async reply(invitation: string): Promise<{ link: DirectLink; code: string }> {
+    return this.#adopt((refresh) => DirectLink.reply(this.room, invitation, refresh));
+  }
+
+  async #adopt(
+    start: (refresh: () => void) => Promise<{ link: DirectLink; code: string }>,
+  ): Promise<{ link: DirectLink; code: string }> {
+    const started = await start(() => this.#refresh());
+    // The board may have been closed while the browser was looking up its addresses.
+    if (this.#isClosed) started.link.close();
+    this.#direct.add(started.link);
+    this.#watch();
+    return started;
+  }
+
+  /** Agreement is reached by messages, not by changes here, so look again every so often. */
+  #watch(): void {
+    if (this.#watcher === null && !this.#isClosed) {
+      this.#watcher = setInterval(() => this.#refresh(), 500);
+    }
     this.#refresh();
   }
 
@@ -122,6 +174,8 @@ export class BoardSession {
     this.presence.stop();
     this.room.dispose();
     this.#relay?.close();
+    for (const link of this.#direct) link.close();
+    if (this.#watcher !== null) clearInterval(this.#watcher);
     for (const stop of this.#cleanup) stop();
     this.editor.dispose();
     this.#listeners.clear();
@@ -137,19 +191,20 @@ export class BoardSession {
   }
 
   #refresh(): void {
-    const next = {
+    for (const link of this.#direct) if (link.state === 'closed') this.#direct.delete(link);
+    const open = [...this.#direct].filter(({ state }) => state === 'open');
+    this.#hadDirect ||= open.length > 0;
+    const next: SyncStatus = {
       relay: this.#relay?.state ?? null,
+      direct: open.length,
+      isCutOff: this.#hadDirect && open.length === 0,
       isSaved: this.#disk.isSaved,
       saveFailed: this.#disk.error !== null,
-      inSync: this.#relay?.inSync ?? false,
+      inSync: (this.#relay?.inSync ?? true) && open.every(({ inSync }) => inSync),
     };
     const old = this.#status;
-    const same =
-      next.relay === old.relay &&
-      next.isSaved === old.isSaved &&
-      next.saveFailed === old.saveFailed &&
-      next.inSync === old.inSync;
-    if (same) return;
+    if (Object.entries(next).every(([key, value]) => old[key as keyof SyncStatus] === value))
+      return;
     this.#status = next;
     for (const listener of this.#listeners) listener();
   }

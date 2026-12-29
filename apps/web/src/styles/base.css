@@ -166,7 +166,8 @@ dialog::backdrop {
   color: var(--quiet);
 }
 
-.dialog-body > .primary {
+.dialog-body > .primary,
+.dialog-body > .secondary {
   justify-self: start;
 }
 
@@ -195,6 +196,62 @@ dialog::backdrop {
 .copy-row input {
   flex: 1;
   font: 13px var(--mono);
+}
+
+.problem,
+.dialog-body .problem {
+  color: var(--bad);
+}
+
+.steps {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps li {
+  display: grid;
+  gap: 8px;
+  position: relative;
+  padding-left: 34px;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  padding-top: 2px;
+  border: 1px solid var(--strong-line);
+  border-radius: 50%;
+  font: 600 12px var(--mono);
+}
+
+.steps .field {
+  font-weight: 400;
+}
+
+.waiting::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 9px;
+  border-radius: 50%;
+  background: var(--contour);
+  animation: waiting 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes waiting {
+  to {
+    opacity: 0.2;
+  }
 }
 
 .choices {
@@ -249,6 +306,7 @@ dialog::backdrop {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+    animation: none !important;
   }
 }
 

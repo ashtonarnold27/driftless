@@ -12,3 +12,4 @@ Each page is one choice: what the problem was, what was chosen, and what it cost
 8. [The relay is a peer that can read](0008-the-relay-can-read.md), replaced by 10
 9. [Pictures are fields, and are redrawn first](0009-pictures-are-fields.md)
 10. [The relay cannot read](0010-the-relay-cannot-read.md)
+11. [Introduce browsers by hand](0011-introductions-by-hand.md)

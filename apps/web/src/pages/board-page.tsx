@@ -3,7 +3,7 @@ import { defaultRelay } from '../net/relay.ts';
 import { exportPng, exportSvg, fileName, saveFile, thumbnail } from '../session/export.ts';
 import { encodeFile, FILE_EXTENSION } from '../session/file.ts';
 import type { Person } from '../session/people.ts';
-import { loadProfile, saveProfile } from '../session/profile.ts';
+import { loadProfile } from '../session/profile.ts';
 import { BoardSession } from '../session/session.ts';
 import { Stage } from '../stage/stage.tsx';
 import type { Database } from '../store/database.ts';
@@ -16,6 +16,7 @@ import { StylePanel } from '../ui/style-panel.tsx';
 import { toggleTheme, useTheme } from '../ui/theme.ts';
 import { ToolRail } from '../ui/tool-rail.tsx';
 import { useEditor } from '../ui/use-editor.ts';
+import { JoinDialog, ShareDialog } from './share-dialog.tsx';
 import { plantStarter } from './starter.ts';
 
 export interface BoardPageProps {
@@ -23,10 +24,12 @@ export interface BoardPageProps {
   readonly id: string;
   /** Came by a link that somebody shared, rather than from the list on this device. */
   readonly isInvited: boolean;
+  /** The code in a link that asks for a direct connection, or an empty string. */
+  readonly invitation: string;
   readonly isStarter: boolean;
 }
 
-export function BoardPage({ db, id, isInvited, isStarter }: BoardPageProps) {
+export function BoardPage({ db, id, isInvited, invitation, isStarter }: BoardPageProps) {
   const [session, setSession] = useState<BoardSession | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -72,15 +75,26 @@ export function BoardPage({ db, id, isInvited, isStarter }: BoardPageProps) {
       </main>
     );
   }
-  return session ? <OpenBoard key={id} db={db} session={session} /> : <div className="board" />;
+  if (!session) return <div className="board" />;
+  return <OpenBoard key={id} db={db} session={session} invitation={invitation} />;
 }
 
-function OpenBoard({ db, session }: { db: Database; session: BoardSession }) {
+function OpenBoard({
+  db,
+  session,
+  invitation,
+}: {
+  db: Database;
+  session: BoardSession;
+  invitation: string;
+}) {
   const { editor, room } = session;
   const theme = useTheme();
   const [people, setPeople] = useState<readonly Person[]>([]);
   const [following, setFollowing] = useState<number | null>(null);
-  const [dialog, setDialog] = useState<'share' | 'export' | 'keys' | null>(null);
+  const [dialog, setDialog] = useState<'share' | 'join' | 'export' | 'keys' | null>(
+    invitation ? 'join' : null,
+  );
   const roster = useRef('');
   const followed = useRef<number | null>(null);
   followed.current = following;
@@ -168,6 +182,9 @@ function OpenBoard({ db, session }: { db: Database; session: BoardSession }) {
       {dialog === 'share' && (
         <ShareDialog db={db} session={session} onClose={() => setDialog(null)} />
       )}
+      {dialog === 'join' && (
+        <JoinDialog session={session} invitation={invitation} onClose={() => setDialog(null)} />
+      )}
       {dialog === 'export' && <ExportDialog session={session} onClose={() => setDialog(null)} />}
       {dialog === 'keys' && <KeysDialog onClose={() => setDialog(null)} />}
     </div>
@@ -205,100 +222,6 @@ function EmptyHint({ session }: { session: BoardSession }) {
   const isEmpty = useEditor(session.editor, ({ scene, isBusy }) => scene.size === 0 && !isBusy);
   if (!isEmpty) return null;
   return <p className="empty-hint">Pick a tool, or double-click anywhere to write.</p>;
-}
-
-function ShareDialog({
-  db,
-  session,
-  onClose,
-}: {
-  db: Database;
-  session: BoardSession;
-  onClose: () => void;
-}) {
-  const relay = defaultRelay();
-  const [profile, setProfile] = useState(loadProfile);
-  const [isShared, setIsShared] = useState(session.status.relay !== null);
-  const [isCopied, setIsCopied] = useState(false);
-  const linkField = useRef<HTMLInputElement>(null);
-  const link = `${location.origin}${location.pathname}#/join/${session.id}`;
-
-  const share = async () => {
-    if (!relay) return;
-    session.goOnline(relay);
-    setIsShared(true);
-    await db.updateBoard(session.id, { shared: true });
-  };
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setIsCopied(true);
-    } catch {
-      // Not allowed, or missing because the page came over plain HTTP. The link is there to copy.
-      linkField.current?.select();
-    }
-  };
-
-  return (
-    <Dialog title="Share this board" onClose={onClose}>
-      <label className="field">
-        Your name, as others see it
-        <input
-          value={profile.name}
-          maxLength={40}
-          onChange={(event) => {
-            const next = { ...profile, name: event.target.value };
-            setProfile(next);
-            saveProfile(next);
-            session.presence.setProfile(next);
-          }}
-        />
-      </label>
-      {relay && !isShared && (
-        <>
-          <p>
-            This board is only on your device. Sharing it leaves an encrypted copy with the relay,
-            which cannot read it. Anyone with the link can open and edit the board.
-          </p>
-          <button type="button" className="primary" onClick={share}>
-            Start sharing
-          </button>
-        </>
-      )}
-      {relay && isShared && (
-        <>
-          <p>Anyone with this link can open and edit the board.</p>
-          <div className="copy-row">
-            <input
-              ref={linkField}
-              readOnly
-              value={link}
-              aria-label="Link to this board"
-              onFocus={(e) => e.target.select()}
-            />
-            <button type="button" className="primary" onClick={copy}>
-              {isCopied ? 'Copied' : 'Copy link'}
-            </button>
-          </div>
-        </>
-      )}
-      {!relay && (
-        <>
-          <p>
-            This copy of Driftless is running without a relay, so boards stay in this browser. Open
-            this one in a second tab to watch the two merge.
-          </p>
-          <p>
-            To work with someone else, export the board as a file. When they send theirs back,
-            opening it merges their changes into yours.
-          </p>
-          <a className="button primary" href={location.href} target="_blank" rel="noreferrer">
-            Open a second tab
-          </a>
-        </>
-      )}
-    </Dialog>
-  );
 }
 
 function ExportDialog({ session, onClose }: { session: BoardSession; onClose: () => void }) {

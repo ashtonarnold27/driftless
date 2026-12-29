@@ -30,10 +30,12 @@ wrote it, which is all there is to the decision.
   others changed in the meantime.
 - **Draws everything a whiteboard needs.** Pressure-sensitive ink, notes, shapes, text, pictures, and
   arrows that stay attached to what they point at. Snapping, aligning, stacking, day and night.
-- **Shares privately.** Boards are encrypted before they leave the browser. The relay stores and forwards
-  them without being able to read them. [How](docs/adr/0010-the-relay-cannot-read.md).
-- **Shares three ways.** Between tabs with no server, between people through a small relay, or as a
-  file that merges when it is opened.
+- **Or shares through a small relay,** so that people need not be there at the same time. Boards are
+  encrypted before they leave the browser, and the relay cannot read them. [How](docs/adr/0010-the-relay-cannot-read.md).
+- **Needs no server to share.** Two browsers can connect directly after exchanging a link and a reply,
+  even from the [public demo](https://ashtonarnold27.github.io/driftless/), which is only files. A board can
+  also travel as a file that merges when it is opened, and tabs find each other by themselves.
+  [How](docs/adr/0011-introductions-by-hand.md).
 - **Exports** PNG and SVG that match the screen.
 
 ## Run it
@@ -67,6 +69,7 @@ flowchart LR
   doc <--> other[Other tabs]
   doc <--> relay[Relay]
   relay <--> people[Other people]
+  doc <-->|WebRTC| friend[Another browser]
 ```
 
 A board is a set of shapes. Each field of a shape remembers the stamp of the write that won it, and
