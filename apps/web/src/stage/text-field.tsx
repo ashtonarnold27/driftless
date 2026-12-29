@@ -4,6 +4,7 @@ import {
   type Editor,
   type Letter,
   LINE_HEIGHT,
+  lineCount,
   THEMES,
   type ThemeName,
   textArea,
@@ -98,7 +99,6 @@ export function TextField({ editor, theme }: { editor: Editor; theme: ThemeName 
   const { x, y } = editor.toScreen(area);
   const size = textSize(shape, measureText);
   const isPlain = shape.kind === 'text';
-  const lines = text.split('\n').length;
   const height = isPlain ? shape.h : area.h;
 
   return (
@@ -117,7 +117,7 @@ export function TextField({ editor, theme }: { editor: Editor; theme: ThemeName 
         ref={field}
         aria-label="Shape text"
         defaultValue={text}
-        rows={lines}
+        rows={lineCount(shape, measureText)}
         spellCheck={false}
         style={{
           color: textColor(shape, THEMES[theme]),

@@ -18,6 +18,8 @@ export class PointerControls {
   #active: number | null = null;
   #pinch: { distance: number; middle: Point } | null = null;
   #hasPen = false;
+  #lastPointer = '';
+  #lastTap: (Point & { time: number }) | null = null;
 
   constructor(editor: Editor, element: HTMLElement, onHover: (point: Point | null) => void) {
     this.#editor = editor;
@@ -30,6 +32,11 @@ export class PointerControls {
     element.addEventListener('pointercancel', this.#cancel, { signal });
     element.addEventListener('pointerleave', () => onHover(null), { signal });
     element.addEventListener('dblclick', this.#double, { signal });
+    // After a tap, browsers imitate a mouse, and that would take the focus from a field just opened.
+    const keepFocus = (event: MouseEvent) => {
+      if (this.#lastPointer === 'touch' && !isInTextField(event)) event.preventDefault();
+    };
+    element.addEventListener('mousedown', keepFocus, { signal });
     element.addEventListener('wheel', this.#wheel, { signal, passive: false });
     // Safari would otherwise zoom the whole page on a trackpad pinch.
     element.addEventListener('gesturestart', (event) => event.preventDefault(), { signal });
@@ -73,6 +80,7 @@ export class PointerControls {
   readonly #down = (event: PointerEvent) => {
     if (isInTextField(event)) return;
     const input = this.#read(event);
+    this.#lastPointer = event.pointerType;
     if (event.pointerType === 'pen') this.#hasPen = true;
     if (event.pointerType === 'touch') {
       // A hand resting beside the pen, or a third finger during a pinch, is not meant as anything.
@@ -128,7 +136,19 @@ export class PointerControls {
     this.#active = null;
     this.#editor.pointerUp();
     this.updateCursor(this.#read(event));
+    if (event.pointerType === 'touch') this.#tap(event);
   };
+
+  /** Not every browser reports a double click for two taps on something that handles touch itself. */
+  #tap(event: PointerEvent): void {
+    const { x, y } = this.#read(event);
+    const last = this.#lastTap;
+    this.#lastTap = { x, y, time: event.timeStamp };
+    if (!last || event.timeStamp - last.time > 350) return;
+    if (Math.hypot(x - last.x, y - last.y) > 24) return;
+    this.#lastTap = null;
+    this.#editor.doubleClick({ x, y });
+  }
 
   readonly #cancel = (event: PointerEvent) => {
     this.#touches.delete(event.pointerId);
@@ -139,7 +159,8 @@ export class PointerControls {
   };
 
   readonly #double = (event: MouseEvent) => {
-    if (isInTextField(event)) return;
+    // Two taps have been dealt with already.
+    if (isInTextField(event) || this.#lastPointer === 'touch') return;
     this.#editor.doubleClick(this.#read(event));
   };
 

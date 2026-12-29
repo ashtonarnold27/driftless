@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { click, newBoard, readBoard, useTool, writeNote } from './helpers.ts';
 
+// Fingers, screens and input methods can only be imitated through Chromium's own tools.
+test.skip(({ browserName }) => browserName !== 'chromium');
+
 test('ignores a third finger that brushes the screen during a pinch', async ({ page, context }) => {
   await newBoard(page);
   await useTool(page, 'Note');

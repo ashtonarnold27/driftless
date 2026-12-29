@@ -14,6 +14,7 @@ export {
   type DrawnPath,
   type DrawnText,
   drawShape,
+  lineCount,
   outline,
   TEXT_PADDING,
   textArea,

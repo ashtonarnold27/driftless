@@ -6,7 +6,7 @@ export type Spot = readonly [x: number, y: number];
 export async function newBoard(page: Page): Promise<string> {
   await page.goto('/');
   await page.getByRole('link', { name: 'New board' }).click();
-  await expect(page.getByText('Pick a tool on the left')).toBeVisible();
+  await expect(page.getByText('Pick a tool')).toBeVisible();
   return page.url();
 }
 

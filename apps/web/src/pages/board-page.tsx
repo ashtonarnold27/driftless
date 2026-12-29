@@ -183,6 +183,11 @@ function BoardName({ session }: { session: BoardSession }) {
       aria-label="Board name"
       placeholder="Untitled board"
       defaultValue={name}
+      // For browsers that cannot size a field to its content.
+      size={Math.max(name.length, 14)}
+      onInput={({ currentTarget }) => {
+        currentTarget.size = Math.max(currentTarget.value.length, 14);
+      }}
       maxLength={120}
       onBlur={(event) => session.rename(event.target.value)}
       onKeyDown={(event) => {
@@ -199,7 +204,7 @@ function BoardName({ session }: { session: BoardSession }) {
 function EmptyHint({ session }: { session: BoardSession }) {
   const isEmpty = useEditor(session.editor, ({ scene, isBusy }) => scene.size === 0 && !isBusy);
   if (!isEmpty) return null;
-  return <p className="empty-hint">Pick a tool on the left, or double-click anywhere to write.</p>;
+  return <p className="empty-hint">Pick a tool, or double-click anywhere to write.</p>;
 }
 
 function ShareDialog({

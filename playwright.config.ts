@@ -18,8 +18,22 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: 'touch.spec.ts',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
     },
+    {
+      name: 'firefox',
+      testIgnore: 'touch.spec.ts',
+      use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 } },
+    },
+    {
+      name: 'webkit',
+      testIgnore: 'touch.spec.ts',
+      use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 800 } },
+    },
+    { name: 'android', testMatch: 'touch.spec.ts', use: devices['Pixel 7'] },
+    { name: 'iphone', testMatch: 'touch.spec.ts', use: devices['iPhone 15'] },
+    { name: 'ipad', testMatch: 'touch.spec.ts', use: devices['iPad Pro 11'] },
   ],
   webServer: {
     // The relay serves the built app too, so this is the whole product in one process.

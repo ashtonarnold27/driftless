@@ -138,6 +138,16 @@ export function textSize(shape: BoxShape, measure: Measure): number {
   return fitText(shape.text || ' ', shape.font, textArea(shape), measure).size;
 }
 
+/** How many lines the text takes up once it is wrapped. */
+export function lineCount(shape: BoxShape, measure: Measure): number {
+  const text = shape.text || ' ';
+  const { lines } =
+    shape.kind === 'text'
+      ? layoutText(text, shape.font, shape.wrap ?? Number.POSITIVE_INFINITY, measure)
+      : fitText(text, shape.font, textArea(shape), measure);
+  return lines.length;
+}
+
 export function textColor(shape: BoxShape, theme: BoardTheme): string {
   const { ink, onTint } = theme.swatches[shape.color];
   return shape.kind === 'note' || (shape.kind !== 'text' && shape.fill === 'tint') ? onTint : ink;

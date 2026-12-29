@@ -251,3 +251,12 @@ dialog::backdrop {
     transition: none !important;
   }
 }
+
+/* Safari on a phone zooms the page when a field with smaller text gets the focus. */
+@media (pointer: coarse) {
+  .field input,
+  .copy-row input,
+  .board-name {
+    font-size: 16px;
+  }
+}
