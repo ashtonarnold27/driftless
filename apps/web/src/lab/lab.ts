@@ -270,16 +270,18 @@ async function glide(
   from: { x: number; y: number },
   to: { x: number; y: number },
 ): Promise<void> {
-  const steps = 45;
+  const duration = 1100;
+  const start = performance.now();
   copy.editor.select([id]);
   copy.editor.undoManager.beginGroup();
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
+  // Paced by the clock and not by a number of steps, so a slow computer takes no longer over it.
+  for (let t = 0; t < 1; ) {
+    await pause(lab, 24);
+    t = Math.min((performance.now() - start) / duration, 1);
     const eased = t * t * (3 - 2 * t);
     const at = { x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased };
     copy.doc.set(id, 'at', [Math.round(at.x), Math.round(at.y)]);
     copy.presence.setCursor({ x: at.x + 120, y: at.y + 130 });
-    await pause(lab, 24);
   }
   copy.editor.undoManager.endGroup();
 }

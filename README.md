@@ -89,7 +89,7 @@ time makes each failure repeatable.
 
 ```sh
 npm test                 # engine, board, relay
-npm run test:browser     # two real browsers going offline and merging
+npm run test:browser -- --project=chromium   # going offline and merging, for real
 npm run typecheck && npm run lint
 npm run measure          # speed and message sizes
 npm run compare          # the same work, next to Yjs
@@ -102,8 +102,9 @@ npm run compare          # the same work, next to Yjs
 - **Deleted things leave a trace.** About a hundred bytes per deleted shape, and less per letter, stay behind, so that
   somebody returning after a month offline still merges correctly.
   [Why](docs/adr/0006-tombstones-are-kept.md).
-- **It has been tested in Chromium only.** It avoids Chromium-only features, but Firefox and Safari
-  are untried.
+- **It has not been held in many hands.** The browser tests run in Chromium, Firefox and WebKit, the
+  engine of Safari, at the size of a desktop, a phone and a tablet. Real phones, tablets and pens are
+  still untried.
 
 ## The name
 
