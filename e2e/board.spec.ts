@@ -207,3 +207,12 @@ test('deletes a board only after asking', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete board' }).click();
   await expect(board).toHaveCount(0);
 });
+
+test('copies and pastes with the real clipboard', async ({ page }) => {
+  await newBoard(page);
+  await writeNote(page, [400, 300], 'again');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expectTexts(page, ['again', 'again']);
+});

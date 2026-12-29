@@ -50,7 +50,10 @@ export async function readBoard(
       new KeyboardEvent('keydown', { key: 'a', ctrlKey: !isMac, metaKey: isMac, bubbles: true }),
     );
     const data = new DataTransfer();
-    surface?.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true }));
+    const event = new ClipboardEvent('copy', { bubbles: true, cancelable: true });
+    // Firefox ignores this when it is passed to the constructor.
+    Object.defineProperty(event, 'clipboardData', { value: data });
+    surface?.dispatchEvent(event);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     const source = data.getData('text/plain');
     if (!source) return [];
