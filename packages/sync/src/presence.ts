@@ -5,8 +5,11 @@ interface Entry extends PresenceUpdate {
   readonly heardAt: number;
 }
 
-/** Someone who closed a laptop lid never says goodbye, so silence counts as leaving. */
-export const PRESENCE_TIMEOUT = 30_000;
+/**
+ * Someone who closed a laptop lid never says goodbye, so silence counts as leaving. Browsers let a
+ * background tab run a timer only once a minute, so anything shorter would drop people who are here.
+ */
+export const PRESENCE_TIMEOUT = 75_000;
 
 export class Presence {
   readonly replica: ReplicaId;

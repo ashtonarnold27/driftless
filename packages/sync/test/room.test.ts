@@ -199,7 +199,7 @@ describe('presence', () => {
     a.setPresence('here');
     time.advance(50);
     wire.conditions.online = false;
-    time.advance(31_000);
+    time.advance(76_000);
     b.heartbeat();
     expect(b.presence.others.size).toBe(0);
   });

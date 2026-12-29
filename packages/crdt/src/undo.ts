@@ -73,6 +73,14 @@ export class UndoManager {
     return this.#step(this.#redo, this.#undo);
   }
 
+  /** Forgets every step, so that what is there now becomes the starting point. */
+  clear(): void {
+    this.endGroup();
+    this.#undo = [];
+    this.#redo = [];
+    this.#notify();
+  }
+
   dispose(): void {
     this.#stop();
     this.#listeners.clear();

@@ -140,7 +140,9 @@ export class Editor {
 
   zoomToFit(ids?: Iterable<string>): void {
     const box = this.scene.bounds(ids);
-    if (box) this.setCamera(fitBox(box, this.#view, 80, ids ? 2 : 1));
+    // A margin that looks right on a monitor would leave a phone with hardly any room.
+    const padding = Math.min(this.#view.w, this.#view.h) * 0.08;
+    if (box) this.setCamera(fitBox(box, this.#view, padding, ids ? 2 : 1));
     else this.setCamera({ x: -this.#view.w / 2, y: -this.#view.h / 2, zoom: 1 });
   }
 

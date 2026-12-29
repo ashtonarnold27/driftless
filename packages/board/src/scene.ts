@@ -144,7 +144,8 @@ export class Scene {
     const changed = new Set(ids);
     for (const id of ids) this.#refresh(id);
     for (const id of ids) {
-      for (const arrow of this.arrowsAt(id)) {
+      // Refreshing an arrow takes it out of this set and puts it back, so walk over a copy.
+      for (const arrow of [...this.arrowsAt(id)]) {
         if (this.#placed.get(id)?.kind !== 'arrow') this.#refresh(arrow);
         changed.add(arrow);
       }

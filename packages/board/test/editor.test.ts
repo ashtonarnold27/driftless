@@ -168,6 +168,16 @@ describe('arrows', () => {
     expect(editor.doc.register(id, 'to')).toBe(before);
   });
 
+  it('keeps up when several arrows point at one shape', () => {
+    const { editor, from, to } = connect();
+    editor.setTool('arrow');
+    drag(editor, [150, 400], [550, 150]);
+    editor.select([to]);
+    editor.nudge(0, 300);
+    expect(editor.scene.arrowsAt(to).size).toBe(2);
+    expect(editor.scene.arrowsAt(from).size).toBe(1);
+  });
+
   it('stays where it was when its target is deleted, and sticks again after undo', () => {
     const { editor, to, route } = connect();
     editor.remove([to]);

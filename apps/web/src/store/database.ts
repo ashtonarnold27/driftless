@@ -1,0 +1,131 @@
+/** The few IndexedDB calls the app needs, as promises. */
+
+const NAME = 'driftless';
+const VERSION = 1;
+
+export interface BoardRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+  /** Whether this board talks to the relay. Until somebody shares it, a board stays on the device. */
+  readonly shared: boolean;
+  readonly thumbnail: Blob | null;
+}
+
+export interface DeltaRecord {
+  readonly board: string;
+  readonly bytes: Uint8Array;
+}
+
+export class Database {
+  readonly #db: IDBDatabase;
+
+  private constructor(db: IDBDatabase) {
+    this.#db = db;
+  }
+
+  static open(factory: IDBFactory = indexedDB): Promise<Database> {
+    return new Promise((resolve, reject) => {
+      const request = factory.open(NAME, VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        db.createObjectStore('boards', { keyPath: 'id' });
+        db.createObjectStore('deltas', { autoIncrement: true }).createIndex('board', 'board');
+      };
+      request.onsuccess = () => {
+        // Another tab with a newer version of the app needs this one to let go.
+        request.result.onversionchange = () => request.result.close();
+        resolve(new Database(request.result));
+      };
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  boards(): Promise<BoardRecord[]> {
+    return this.#run(['boards'], 'readonly', (tx) => tx.objectStore('boards').getAll());
+  }
+
+  board(id: string): Promise<BoardRecord | undefined> {
+    return this.#run(['boards'], 'readonly', (tx) => tx.objectStore('boards').get(id));
+  }
+
+  /** Changes part of a record, creating it if need be. */
+  async updateBoard(id: string, change: Partial<BoardRecord>): Promise<void> {
+    await this.#run(['boards'], 'readwrite', (tx) => {
+      const store = tx.objectStore('boards');
+      const read = store.get(id);
+      read.onsuccess = () => {
+        const now = Date.now();
+        const blank = {
+          id,
+          name: '',
+          createdAt: now,
+          updatedAt: now,
+          shared: false,
+          thumbnail: null,
+        };
+        store.put({ ...blank, ...read.result, ...change });
+      };
+      return read;
+    });
+  }
+
+  async deleteBoard(id: string): Promise<void> {
+    await this.#run(['boards', 'deltas'], 'readwrite', (tx) => {
+      const cursor = tx.objectStore('deltas').index('board').openKeyCursor(id);
+      cursor.onsuccess = () => {
+        if (!cursor.result) return;
+        tx.objectStore('deltas').delete(cursor.result.primaryKey);
+        cursor.result.continue();
+      };
+      return tx.objectStore('boards').delete(id);
+    });
+  }
+
+  async appendDelta(board: string, bytes: Uint8Array): Promise<void> {
+    await this.#run(['deltas'], 'readwrite', (tx) =>
+      tx.objectStore('deltas').add({ board, bytes }),
+    );
+  }
+
+  async deltas(board: string): Promise<Uint8Array[]> {
+    const rows = await this.#run<DeltaRecord[]>(['deltas'], 'readonly', (tx) =>
+      tx.objectStore('deltas').index('board').getAll(board),
+    );
+    return rows.map(({ bytes }) => bytes);
+  }
+
+  /**
+   * Replaces every delta of a board with one that holds the same writes. `combine` has to be
+   * synchronous: reading and replacing then happen in one transaction, and nothing that another tab
+   * appends can slip in between and be lost.
+   */
+  async compact(board: string, combine: (rows: Uint8Array[]) => Uint8Array): Promise<void> {
+    await this.#run(['deltas'], 'readwrite', (tx) => {
+      const store = tx.objectStore('deltas');
+      const keys = store.index('board').getAllKeys(board);
+      const rows = store.index('board').getAll(board);
+      rows.onsuccess = () => {
+        if (rows.result.length < 2) return;
+        store.add({ board, bytes: combine(rows.result.map(({ bytes }: DeltaRecord) => bytes)) });
+        for (const key of keys.result) store.delete(key);
+      };
+      return rows;
+    });
+  }
+
+  #run<T>(
+    stores: string[],
+    mode: IDBTransactionMode,
+    work: (tx: IDBTransaction) => IDBRequest<T>,
+  ): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const tx = this.#db.transaction(stores, mode);
+      const request = work(tx);
+      tx.oncomplete = () => resolve(request.result);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('The transaction was cancelled'));
+    });
+  }
+}

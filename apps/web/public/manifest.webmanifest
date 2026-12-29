@@ -1,0 +1,10 @@
+{
+  "name": "Driftless",
+  "short_name": "Driftless",
+  "description": "A whiteboard that keeps working offline.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f8f5",
+  "theme_color": "#fbfcfa",
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

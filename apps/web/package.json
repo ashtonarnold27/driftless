@@ -13,6 +13,9 @@
     "@fontsource-variable/overpass-mono": "6.0.1",
     "@fontsource-variable/shantell-sans": "6.0.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "@driftless/board": "0.1.0",
+    "@driftless/crdt": "0.1.0",
+    "@driftless/sync": "0.1.0"
   }
 }
