@@ -1,10 +1,11 @@
-import { bendToward } from './connector.ts';
+import { bendThrough } from './connector.ts';
 import { type Editor, frameOf, moveShapes, type PointerInput, type Tool } from './editor.ts';
 import {
   type Box,
   boxFromPoints,
   contains,
   containsPoint,
+  curveAt,
   distance,
   lerp,
   type Point,
@@ -47,7 +48,7 @@ export function gestureFor(editor: Editor, input: PointerInput, tool: Tool): Ges
 function selectGesture(editor: Editor, input: PointerInput): Gesture {
   const reach = input.device === 'touch' ? 18 : 9;
   const handle = editor.handleAt(input, reach);
-  if (handle) return handleGesture(editor, handle);
+  if (handle) return handleGesture(editor, handle, input);
 
   const { zoom } = editor.camera;
   const point = editor.toBoard(input);
@@ -174,17 +175,27 @@ function moveGesture(editor: Editor, input: PointerInput, click?: () => void): G
   };
 }
 
-function handleGesture(editor: Editor, handle: Handle): Gesture {
+function handleGesture(editor: Editor, handle: Handle, input: PointerInput): Gesture {
   if (handle.type === 'box') return resizeGesture(editor, handle.handle);
   const { part } = handle;
   const arrow = editor.soleArrow();
   if (!arrow) return { move() {} };
+  // Words are picked up anywhere, and should not jump so that their middle is under the pointer.
+  const { start, control, end } = arrow.route;
+  const middle = curveAt(start, control, end, 0.5);
+  const grip = editor.toBoard(input);
+  let moved = false;
   return {
     move(now) {
+      moved ||= distance(now, input) >= SLOP;
+      if (!moved) return;
       const point = editor.toBoard(now);
       if (part === 'bend') {
-        const { start, end } = arrow.route;
-        const bend = bendToward(start, end, point);
+        const target = {
+          x: point.x - grip.x + middle.x,
+          y: point.y - grip.y + middle.y,
+        };
+        const bend = bendThrough(arrow, (id) => editor.scene.target(id), target);
         // A nearly straight arrow was most likely meant to be straight.
         editor.doc.set(arrow.id, 'bend', Math.abs(bend) < 0.03 ? 0 : round(bend));
       } else {

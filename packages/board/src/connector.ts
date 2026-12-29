@@ -1,4 +1,4 @@
-import { type Box, distance, lerp, type Point } from './geometry.ts';
+import { type Box, containsPoint, curveAt, distance, lerp, type Point } from './geometry.ts';
 import type { ArrowEnd, ArrowShape, BoxShape, ImageShape, InkShape } from './shape.ts';
 
 /** The drawn path of an arrow once both ends have found their targets. */
@@ -39,8 +39,56 @@ export function bendPoint(from: Point, to: Point, bend: number): Point {
   };
 }
 
-/** The bend that would bring the middle of the curve closest to a point. */
-export function bendToward(from: Point, to: Point, point: Point): number {
+/** The part of a route between two shares of its way. */
+export function partOfRoute({ start, control, end }: Route, from: number, to: number): Route {
+  const at = (t: number) => curveAt(start, control, end, t);
+  // Where the lines that touch the curve at both ends of the part meet.
+  const meet = lerp(lerp(start, control, from), lerp(control, end, from), to);
+  return { start: at(from), control: meet, end: at(to) };
+}
+
+/**
+ * The parts of a route on either side of a box in its middle. A side on which the route never comes
+ * out from behind the box is left out.
+ */
+export function aroundBox(route: Route, box: Box): Route[] {
+  const { start, control, end } = route;
+  const isBehind = (t: number) => containsPoint(box, curveAt(start, control, end, t));
+  const leave = (limit: 0 | 1): number | null => {
+    if (isBehind(limit)) return null;
+    let [behind, clear] = [0.5, limit as number];
+    for (let i = 0; i < 16; i++) {
+      const middle = (behind + clear) / 2;
+      if (isBehind(middle)) behind = middle;
+      else clear = middle;
+    }
+    return clear;
+  };
+  const [before, after] = [leave(0), leave(1)];
+  const parts: Route[] = [];
+  if (before !== null) parts.push(partOfRoute(route, 0, before));
+  if (after !== null) parts.push(partOfRoute(route, after, 1));
+  return parts;
+}
+
+/**
+ * The bend that brings the middle of an arrow closest to a point. Bending an arrow also moves where it
+ * leaves the shapes that it connects, which changes what a bend amounts to, so this closes in on it.
+ */
+export function bendThrough(
+  arrow: ArrowShape,
+  find: (id: string) => Target | null,
+  point: Point,
+): number {
+  let { bend } = arrow;
+  for (let i = 0; i < 12; i++) {
+    const { start, end } = routeArrow({ ...arrow, bend }, find);
+    bend = (bend + bendToward(start, end, point)) / 2;
+  }
+  return bend;
+}
+
+function bendToward(from: Point, to: Point, point: Point): number {
   const [dx, dy] = [to.x - from.x, to.y - from.y];
   const length = dx * dx + dy * dy;
   if (length < 1) return 0;

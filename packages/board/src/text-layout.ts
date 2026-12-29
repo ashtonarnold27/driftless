@@ -2,6 +2,8 @@
 export type Measure = (text: string, size: number) => number;
 
 export const LINE_HEIGHT = 1.3;
+/** Words on an arrow start a new line beyond this. */
+export const LABEL_WIDTH = 240;
 
 export interface TextLayout {
   readonly lines: readonly string[];

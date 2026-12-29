@@ -12,10 +12,16 @@ import {
 } from './geometry.ts';
 import { type ArrowShape, type BoxShape, readShape, type Shape, WEIGHTS } from './shape.ts';
 import { SpatialIndex } from './spatial.ts';
-import { layoutText, type Measure } from './text-layout.ts';
+import { LABEL_WIDTH, layoutText, type Measure } from './text-layout.ts';
 
 /** A shape with everything worked out that drawing and pointing at it need. */
-export type Placed = Exclude<Shape, ArrowShape> | (ArrowShape & { readonly route: Route });
+export type Placed = Exclude<Shape, ArrowShape> | PlacedArrow;
+
+export interface PlacedArrow extends ArrowShape {
+  readonly route: Route;
+  /** Where its words are, or would be. */
+  readonly label: Box;
+}
 
 const CURVE_STEPS = 16;
 
@@ -180,7 +186,15 @@ export class Scene {
 
   #place(shape: Shape): Placed {
     if (shape.kind === 'arrow') {
-      return { ...shape, route: routeArrow(shape, (id) => this.#target(id)) };
+      const route = routeArrow(shape, (id) => this.target(id));
+      const { x, y } = curveAt(route.start, route.control, route.end, 0.5);
+      const { width: w, height: h } = layoutText(
+        shape.text || ' ',
+        shape.font,
+        LABEL_WIDTH,
+        this.#measure,
+      );
+      return { ...shape, route, label: { x: x - w / 2, y: y - h / 2, w, h } };
     }
     if (shape.kind !== 'text') return shape;
     // Plain text is as large as its words, which depends on the font and so is never stored.
@@ -193,7 +207,8 @@ export class Scene {
     return { ...shape, w: shape.wrap ?? Math.max(width, shape.font / 2), h: height } as BoxShape;
   }
 
-  #target(id: string): Target | null {
+  /** A shape that arrows can stick to. */
+  target(id: string): Target | null {
     const shape = this.#placed.get(id);
     return shape && shape.kind !== 'arrow' ? shape : null;
   }
@@ -221,7 +236,9 @@ function drawnBox(shape: Placed): Box {
   if (shape.kind === 'arrow') {
     const box = union(curvePoints(shape.route).map((point) => ({ ...point, w: 0, h: 0 })));
     // The head is wider than the line.
-    return expand(box ?? boxFromPoints(shape.from, shape.to), line * 3 + 6);
+    const drawn = expand(box ?? boxFromPoints(shape.from, shape.to), line * 3 + 6);
+    if (!shape.text) return drawn;
+    return union([drawn, expand(shape.label, shape.font * 0.15)]) as Box;
   }
   const { x, y, w, h, kind } = shape;
   // Some letters lean a little way out of their line, and a pen pressed hard draws wide.
@@ -231,6 +248,7 @@ function drawnBox(shape: Placed): Box {
 
 function hitShape(shape: Placed, point: Point, tolerance: number): 'solid' | 'hollow' | null {
   const reach = tolerance + WEIGHTS[shape.weight] / 2;
+  if (shape.kind === 'arrow' && shape.text && containsPoint(shape.label, point)) return 'solid';
   if (shape.kind === 'arrow') return nearLine(curvePoints(shape.route), point, reach);
   if (shape.kind === 'ink') {
     const local = { x: point.x - shape.origin.x, y: point.y - shape.origin.y };

@@ -1,4 +1,4 @@
-import { type Editor, isBox, parseClip, type Tool } from '@driftless/board';
+import { type Editor, isWritable, parseClip, type Tool } from '@driftless/board';
 import { useEffect, useRef } from 'react';
 import { addPictures, pictureFiles } from './pictures.ts';
 
@@ -146,7 +146,7 @@ function handleKey(editor: Editor, event: KeyboardEvent): boolean {
   } else if (key === 'enter' && editor.tool !== 'select') return editor.place();
   else if (key === 'enter') {
     const [shape, another] = editor.selected();
-    if (!shape || another || !isBox(shape)) return false;
+    if (!shape || another || !isWritable(shape)) return false;
     editor.startEditing(shape.id);
   } else if (key === 'c') return editor.connect();
   else if (key === ']') editor.restack('forward');

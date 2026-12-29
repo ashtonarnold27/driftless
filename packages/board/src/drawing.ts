@@ -1,10 +1,17 @@
-import type { Route } from './connector.ts';
-import type { Box, Point } from './geometry.ts';
+import { aroundBox, type Route } from './connector.ts';
+import { type Box, expand, type Point } from './geometry.ts';
 import { n, strokeOutline } from './ink.ts';
 import type { BoardTheme } from './palette.ts';
-import type { Placed } from './scene.ts';
+import type { Placed, PlacedArrow } from './scene.ts';
 import { type BoxShape, WEIGHTS } from './shape.ts';
-import { fitText, LINE_HEIGHT, layoutText, type Measure } from './text-layout.ts';
+import {
+  fitText,
+  LABEL_WIDTH,
+  LINE_HEIGHT,
+  layoutText,
+  type Measure,
+  type TextLayout,
+} from './text-layout.ts';
 
 /**
  * What a shape looks like, as SVG path data and lines of text. The canvas and the SVG export both
@@ -38,6 +45,10 @@ export interface DrawnText {
 
 const NONE: Point = { x: 0, y: 0 };
 export const TEXT_PADDING = 14;
+const LABEL_GAP = 5;
+
+/** A shape that has words. */
+export type Written = BoxShape | PlacedArrow;
 
 export function drawShape(shape: Placed, theme: BoardTheme, measure: Measure): Drawing {
   const swatch = theme.swatches[shape.color];
@@ -48,15 +59,23 @@ export function drawShape(shape: Placed, theme: BoardTheme, measure: Measure): D
     return { paths, text: null, image: null, offset: shape.origin };
   }
   if (shape.kind === 'arrow') {
-    const { start, control, end } = shape.route;
-    const curve = `M${n(start.x)} ${n(start.y)}Q${n(control.x)} ${n(control.y)} ${n(end.x)} ${n(end.y)}`;
+    // The line stops short of its words, so they can be read on any ground.
+    const parts = shape.text
+      ? aroundBox(shape.route, expand(shape.label, LABEL_GAP + width / 2))
+      : [shape.route];
+    const curve = parts
+      .map(
+        ({ start, control, end }) =>
+          `M${n(start.x)} ${n(start.y)}Q${n(control.x)} ${n(control.y)} ${n(end.x)} ${n(end.y)}`,
+      )
+      .join('');
     const line = { fill: null, stroke: swatch.ink, width };
     return {
       paths: [
         { d: curve, ...line },
         { d: arrowHead(shape.route, width), ...line },
       ],
-      text: null,
+      text: writtenText(shape, theme, measure),
       image: null,
       offset: NONE,
     };
@@ -74,7 +93,7 @@ export function drawShape(shape: Placed, theme: BoardTheme, measure: Measure): D
   }
   return {
     paths: boxPaths(shape, theme),
-    text: boxText(shape, theme, measure),
+    text: writtenText(shape, theme, measure),
     image: null,
     offset: NONE,
   };
@@ -123,7 +142,8 @@ export function outline({
 }
 
 /** The part of a shape that text may cover. */
-export function textArea(shape: BoxShape): { x: number; y: number; w: number; h: number } {
+export function textArea(shape: Written): Box {
+  if (shape.kind === 'arrow') return shape.label;
   const { x, y, w, h, kind } = shape;
   if (kind === 'text') return { x, y, w, h };
   // The largest rectangle inside a diamond is half as wide, and inside an ellipse 0.7 times.
@@ -133,33 +153,35 @@ export function textArea(shape: BoxShape): { x: number; y: number; w: number; h:
   return { x: x + px, y: y + py, w: Math.max(w - px * 2, 1), h: Math.max(h - py * 2, 1) };
 }
 
-export function textSize(shape: BoxShape, measure: Measure): number {
-  if (shape.kind === 'text') return shape.font;
-  return fitText(shape.text || ' ', shape.font, textArea(shape), measure).size;
+export function textSize(shape: Written, measure: Measure): number {
+  return layoutOf(shape, measure).size;
 }
 
 /** How many lines the text takes up once it is wrapped. */
-export function lineCount(shape: BoxShape, measure: Measure): number {
-  const text = shape.text || ' ';
-  const { lines } =
-    shape.kind === 'text'
-      ? layoutText(text, shape.font, shape.wrap ?? Number.POSITIVE_INFINITY, measure)
-      : fitText(text, shape.font, textArea(shape), measure);
-  return lines.length;
+export function lineCount(shape: Written, measure: Measure): number {
+  return layoutOf(shape, measure).lines.length;
 }
 
-export function textColor(shape: BoxShape, theme: BoardTheme): string {
+function layoutOf(shape: Written, measure: Measure): TextLayout {
+  const text = shape.text || ' ';
+  if (shape.kind === 'arrow') return layoutText(text, shape.font, LABEL_WIDTH, measure);
+  if (shape.kind === 'text') {
+    return layoutText(text, shape.font, shape.wrap ?? Number.POSITIVE_INFINITY, measure);
+  }
+  return fitText(text, shape.font, textArea(shape), measure);
+}
+
+export function textColor(shape: Written, theme: BoardTheme): string {
   const { ink, onTint } = theme.swatches[shape.color];
+  if (shape.kind === 'arrow') return ink;
   return shape.kind === 'note' || (shape.kind !== 'text' && shape.fill === 'tint') ? onTint : ink;
 }
 
-function boxText(shape: BoxShape, theme: BoardTheme, measure: Measure): DrawnText | null {
+function writtenText(shape: Written, theme: BoardTheme, measure: Measure): DrawnText | null {
   if (!shape.text) return null;
   const area = textArea(shape);
   const isPlain = shape.kind === 'text';
-  const layout = isPlain
-    ? layoutText(shape.text, shape.font, shape.wrap ?? Number.POSITIVE_INFINITY, measure)
-    : fitText(shape.text, shape.font, area, measure);
+  const layout = layoutOf(shape, measure);
   const line = layout.size * LINE_HEIGHT;
   const top = isPlain ? area.y : area.y + (area.h - layout.height) / 2;
   const x = isPlain ? area.x : area.x + area.w / 2;

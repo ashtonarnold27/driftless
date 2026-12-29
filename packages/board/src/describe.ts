@@ -25,10 +25,8 @@ export function describeShape(scene: Scene, shape: Placed): string {
     const end = target === null ? undefined : scene.get(target);
     return end && nameOf(end);
   });
-  if (from && to) return capital(`${name} from ${from} to ${to}`);
-  if (from) return capital(`${name} from ${from}`);
-  if (to) return capital(`${name} to ${to}`);
-  return capital(name);
+  const way = [name, from && `from ${from}`, to && `to ${to}`].filter(Boolean).join(' ');
+  return capital(words ? `${way}: ${words}` : way);
 }
 
 function nameOf(shape: Placed): string {

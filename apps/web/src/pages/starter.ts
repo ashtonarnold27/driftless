@@ -45,17 +45,10 @@ export function plantStarter({ editor, doc }: BoardSession): void {
   );
 
   link(editor, camp, rain, { bend: -0.12 });
-  link(editor, rain, cheese, { color: 'purple', bend: -0.1 });
-  link(editor, rain, paddle, { color: 'purple', bend: 0.1 });
+  link(editor, rain, cheese, { color: 'purple', bend: -0.18 }, 'yes');
+  link(editor, rain, paddle, { color: 'purple', bend: 0.18 }, 'no');
   link(editor, cheese, climb, { bend: -0.12 });
   link(editor, paddle, climb, { bend: 0.12 });
-  for (const [x, y, word] of [
-    [752, 196, 'yes'],
-    [752, 424, 'no'],
-  ] as const) {
-    const label = editor.create('text', { x, y }, { font: 24, color: 'purple' });
-    doc.insertText(label, 'text', 0, word);
-  }
   circle(editor, { x: 474, y: 850 }, 'red');
   const start = editor.create('text', { x: 420, y: 895 }, { font: 24, color: 'red' });
   doc.insertText(start, 'text', 0, 'put in here');
@@ -75,17 +68,15 @@ function box(
   return id;
 }
 
-function link(editor: Editor, from: string, to: string, fields: Fields): void {
+function link(editor: Editor, from: string, to: string, fields: Fields, words = ''): void {
   const end = (id: string) => {
     const shape = editor.scene.get(id);
     const at = shape && shape.kind !== 'arrow' ? shape : { x: 0, y: 0 };
     return [at.x, at.y, id, 0.5, 0.5];
   };
-  editor.create(
-    'arrow',
-    { x: 0, y: 0 },
-    { color: 'black', from: end(from), to: end(to), ...fields },
-  );
+  const ends = { from: end(from), to: end(to) };
+  const id = editor.create('arrow', { x: 0, y: 0 }, { color: 'black', ...ends, ...fields });
+  if (words) editor.doc.insertText(id, 'text', 0, words);
 }
 
 function ink(editor: Editor, points: readonly Point[], fields: Fields, pressure = 0.45): void {

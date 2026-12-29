@@ -19,13 +19,29 @@ import {
 } from './camera.ts';
 import { type Clip, insertClip, newId, toClip } from './clip.ts';
 import { readingOrder } from './describe.ts';
-import { type Box, curveAt, distance, type Point, round, union } from './geometry.ts';
+import {
+  type Box,
+  containsPoint,
+  curveAt,
+  distance,
+  type Point,
+  round,
+  union,
+} from './geometry.ts';
 import { type Gesture, gestureFor } from './gestures.ts';
 import { BOX_HANDLES, type Handle, handlePosition } from './handles.ts';
 import { placeImage } from './image.ts';
 import type { ColorName } from './palette.ts';
 import { type Placed, Scene } from './scene.ts';
-import { type Fill, FONT_SIZES, type FontSize, isBox, type Weight, writeEnd } from './shape.ts';
+import {
+  type Fill,
+  FONT_SIZES,
+  type FontSize,
+  isBox,
+  isWritable,
+  type Weight,
+  writeEnd,
+} from './shape.ts';
 import type { Guide } from './snap.ts';
 import type { TextChange } from './text-edit.ts';
 import type { Measure } from './text-layout.ts';
@@ -204,7 +220,7 @@ export class Editor {
         if (style.color) this.doc.set(shape.id, 'color', style.color);
         if (style.weight) this.doc.set(shape.id, 'weight', style.weight);
         if (style.fill && isBox(shape)) this.doc.set(shape.id, 'fill', style.fill);
-        if (style.font && isBox(shape)) this.doc.set(shape.id, 'font', FONT_SIZES[style.font]);
+        if (style.font && isWritable(shape)) this.doc.set(shape.id, 'font', FONT_SIZES[style.font]);
       }
     });
     this.notify();
@@ -255,6 +271,10 @@ export class Editor {
       const { start, control, end } = arrow.route;
       if (near(end)) return { type: 'arrow', part: 'to' };
       if (near(start)) return { type: 'arrow', part: 'from' };
+      // Words cover the middle, and then all of them are the handle.
+      if (arrow.text && containsPoint(arrow.label, this.toBoard(screen))) {
+        return { type: 'arrow', part: 'bend' };
+      }
       if (near(curveAt(start, control, end, 0.5))) return { type: 'arrow', part: 'bend' };
       return null;
     }
@@ -336,7 +356,7 @@ export class Editor {
     if (!shape) {
       this.undoManager.beginGroup();
       this.startEditing(this.create('text', { ...point, y: point.y - 16 }), true);
-    } else if (isBox(shape)) this.startEditing(shape.id);
+    } else if (isWritable(shape)) this.startEditing(shape.id);
   }
 
   // Without a pointer

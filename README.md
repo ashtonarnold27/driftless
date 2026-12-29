@@ -38,7 +38,7 @@ Every board keeps its own past, thinner the longer ago it was. Any moment can be
   Restoring is an edit: it merges with what others do meanwhile, and can be undone.
   [How](docs/adr/0012-history-is-a-chain-of-deltas.md).
 - **Draws everything a whiteboard needs.** Pressure-sensitive ink, notes, shapes, text, pictures, and
-  arrows that stay attached to what they point at. Snapping, aligning, stacking, day and night.
+  arrows that stay attached to what they point at and carry their own words. Snapping, aligning, stacking, day and night.
 - **Or shares through a small relay,** so that people need not be there at the same time. Boards are
   encrypted before they leave the browser, and the relay cannot read them. [How](docs/adr/0010-the-relay-cannot-read.md).
 - **Needs no server to share.** Two browsers can connect directly after exchanging a link and a reply,

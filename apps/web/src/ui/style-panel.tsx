@@ -6,6 +6,7 @@ import {
   FONT_SIZES,
   type FontSize,
   isBox,
+  isWritable,
   THEMES,
   type ThemeName,
   type Weight,
@@ -53,7 +54,8 @@ function describe(editor: Editor): string {
     });
   }
   const boxes = shapes.filter(isBox);
-  const fonts = boxes.map(({ font }) => {
+  const written = shapes.filter(isWritable).filter(({ kind, text }) => kind !== 'arrow' || text);
+  const fonts = written.map(({ font }) => {
     return SIZES.find(([name]) => FONT_SIZES[name] === font)?.[0] ?? '';
   });
   const filled = boxes.filter(({ kind }) => kind !== 'text' && kind !== 'note');
@@ -67,7 +69,7 @@ function describe(editor: Editor): string {
     font: shared(fonts),
     hasLine: lined.length > 0,
     hasFill: filled.length > 0,
-    hasText: boxes.length > 0,
+    hasText: written.length > 0,
     count: shapes.length,
     movable: shapes.filter(({ kind }) => kind !== 'arrow').length,
   });
