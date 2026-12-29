@@ -1,7 +1,7 @@
 /* The page is a map sheet: a paper margin around a framed drawing, with the tools in the margin. */
 .board {
   display: grid;
-  grid-template: 56px 1fr 38px / 56px 1fr;
+  grid-template: 56px 1fr 38px / 56px minmax(0, 1fr);
   grid-template-areas:
     "title title"
     "rail sheet"
@@ -417,7 +417,7 @@
 
 @media (max-width: 760px) {
   .board {
-    grid-template: 52px 1fr auto / 1fr;
+    grid-template: 52px 1fr auto / minmax(0, 1fr);
     grid-template-areas: "title" "sheet" "rail";
   }
 
@@ -437,13 +437,12 @@
     flex-direction: row;
     justify-content: space-between;
     padding: 6px 8px max(6px, env(safe-area-inset-bottom));
-    overflow-x: auto;
   }
 
   .tool {
-    flex: 0 0 auto;
-    width: 34px;
-    height: 40px;
+    flex: 1 1 0;
+    min-width: 28px;
+    height: 44px;
   }
 
   .title-block {
