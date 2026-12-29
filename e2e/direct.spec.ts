@@ -1,3 +1,4 @@
+import { networkInterfaces } from 'node:os';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { expectTexts, newBoard, writeNote } from './helpers.ts';
 
@@ -15,7 +16,19 @@ test.afterEach(({ browserName }, { status, expectedStatus, duration }) => {
     console.log([browserName, ...journal].join('\n  '));
 });
 
-function tellWhatWebRtcDoes() {
+function ownAddress(): string {
+  const all = Object.values(networkInterfaces()).flatMap((addresses) => addresses ?? []);
+  const own = all.find(({ family, internal }) => family === 'IPv4' && !internal);
+  return own?.address ?? '127.0.0.1';
+}
+
+/**
+ * Runs in the page. Browsers hide the address of a machine behind a name that others on the network
+ * can look up, but a machine for tests has nobody to ask, and going out and back in through its
+ * public address only sometimes works. All the browsers here are on one machine, so every such name
+ * means that machine.
+ */
+function watchWebRtc(address: string) {
   const Original = globalThis.RTCPeerConnection;
   if (!Original) return;
   const start = performance.now();
@@ -30,7 +43,9 @@ function tellWhatWebRtcDoes() {
       this.addEventListener('iceconnectionstatechange', () => tell('ice', this.iceConnectionState));
       this.addEventListener('connectionstatechange', () => tell('is', this.connectionState));
     }
-    override addIceCandidate(candidate?: RTCIceCandidateInit | null): Promise<void> {
+    override addIceCandidate(given?: RTCIceCandidateInit | null): Promise<void> {
+      const line = given?.candidate?.replace(/\S+\.local/, address);
+      const candidate = given && { ...given, candidate: line };
       const added = super.addIceCandidate(candidate);
       added.then(
         () => tell('tries', candidate?.candidate),
@@ -49,7 +64,7 @@ async function visitor(browser: Browser): Promise<Page> {
     const body = (await response.text()).replace(/<meta name="driftless-relay".*?>/, '');
     await route.fulfill({ response, body });
   });
-  await context.addInitScript(tellWhatWebRtcDoes);
+  await context.addInitScript(watchWebRtc, ownAddress());
   const page = await context.newPage();
   const name = `visitor ${++visitors}`;
   page.on('console', (message) => {

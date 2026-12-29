@@ -18,6 +18,11 @@ const PART = 60 * 1024;
 const MAX_BUFFERED = 1024 * 1024;
 /** A STUN server that cannot be reached would otherwise hold everything up. */
 const GATHERING = 2500;
+/**
+ * Browsers often never say that they have finished looking. Once the address seen from outside is
+ * known, the last one that matters, wait only this long for others.
+ */
+const QUIET = 250;
 const RETRY = 4000;
 
 export const canConnectDirectly = 'RTCPeerConnection' in globalThis;
@@ -141,12 +146,24 @@ export class DirectLink {
     const peer = this.#peer;
     await new Promise<void>((resolve) => {
       if (peer.iceGatheringState === 'complete') return resolve();
-      const timer = setTimeout(resolve, GATHERING);
-      peer.addEventListener('icegatheringstatechange', () => {
-        if (peer.iceGatheringState !== 'complete') return;
+      const done = new AbortController();
+      const { signal } = done;
+      const finish = () => {
+        done.abort();
         clearTimeout(timer);
+        clearTimeout(quiet);
         resolve();
-      });
+      };
+      const timer = setTimeout(finish, GATHERING);
+      let quiet: ReturnType<typeof setTimeout> | undefined;
+      const listen = () => {
+        if (peer.iceGatheringState === 'complete') return finish();
+        if (!this.#found.some((line) => line.includes(' typ srflx'))) return;
+        clearTimeout(quiet);
+        quiet = setTimeout(finish, QUIET);
+      };
+      peer.addEventListener('icegatheringstatechange', listen, { signal });
+      peer.addEventListener('icecandidate', listen, { signal });
     });
     // Some browsers write addresses into the description only once they have looked for all of them.
     const sdp = [peer.localDescription?.sdp ?? '', ...this.#found].join('\r\n');
