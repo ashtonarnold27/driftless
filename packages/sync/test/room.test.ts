@@ -1,7 +1,7 @@
 import { Doc } from '@driftless/crdt';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { type Conditions, type Connection, Room, SimulatedWire } from '../src/index.ts';
+import { type Conditions, type Connection, PART_SIZE, Room, SimulatedWire } from '../src/index.ts';
 
 /** Time that only moves when told to, so every run of a test is the same run. */
 class FakeTime {
@@ -202,5 +202,57 @@ describe('presence', () => {
     time.advance(76_000);
     b.heartbeat();
     expect(b.presence.others.size).toBe(0);
+  });
+});
+
+describe('long messages', () => {
+  const picture = (seed: number) =>
+    Uint8Array.from({ length: 1_000_000 }, (_, i) => (i * seed + (i >> 8)) % 251);
+
+  it('travel in parts, so that nothing else waits long for its turn', () => {
+    const [toA, toB]: [Uint8Array[], Uint8Array[]] = [[], []];
+    const [a, b] = [new Room(new Doc(1)), new Room(new Doc(2))];
+    const onA = a.connect((bytes) => toB.push(bytes));
+    const onB = b.connect((bytes) => toA.push(bytes));
+    a.doc.set('p', 'data', picture(7));
+    for (const bytes of toA) onA.receive(bytes);
+    for (const bytes of toB) onB.receive(bytes);
+    expect(b.doc.get('p', 'data')).toEqual(picture(7));
+    expect(Math.max(...toB.map(({ length }) => length))).toBeLessThan(PART_SIZE + 20);
+  });
+
+  it('are sent again after a part is lost', () => {
+    const { time, rooms, join } = setup(2, 5);
+    const [a, b] = rooms;
+    const { wire } = join(a, b, { latency: 20, loss: 0.4 });
+    a.doc.set('p', 'data', picture(7));
+    time.advance(500);
+    wire.conditions.loss = 0;
+    for (let i = 0; i < 4; i++) {
+      a.heartbeat();
+      b.heartbeat();
+      time.advance(500);
+    }
+    expect(b.doc.get('p', 'data')).toEqual(picture(7));
+  });
+
+  it('are not asked for again while they are still arriving', () => {
+    const sent: Uint8Array[] = [];
+    const a = new Room(new Doc(1));
+    const b = new Room(new Doc(2));
+    const fromB: Uint8Array[] = [];
+    const onA = a.connect((bytes) => sent.push(bytes.slice()));
+    const onB = b.connect((bytes) => fromB.push(bytes.slice()));
+    a.doc.set('p', 'data', picture(7));
+    for (const bytes of fromB.splice(0)) onA.receive(bytes);
+    const [first, ...rest] = sent.splice(0).filter(({ length }) => length > 1000);
+    onB.receive(first as Uint8Array);
+    fromB.length = 0;
+    b.heartbeat();
+    expect(fromB).toHaveLength(0);
+    // Nothing more came, so something is wrong and it is time to ask.
+    b.heartbeat();
+    expect(fromB).toHaveLength(1);
+    expect(rest.length).toBeGreaterThan(2);
   });
 });

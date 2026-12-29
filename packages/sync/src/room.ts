@@ -1,6 +1,14 @@
 import { Doc, type ReplicaId, type VersionVector } from '@driftless/crdt';
 import { Presence } from './presence.ts';
-import { decodeMessage, encodeMessage, type Message, type PresenceUpdate } from './wire.ts';
+import {
+  decodeMessage,
+  encodeMessage,
+  type Message,
+  PART_SIZE,
+  PART_TYPE,
+  type Part,
+  type PresenceUpdate,
+} from './wire.ts';
 
 export interface RoomOptions {
   /** Called with a function to run soon. Everything written before it runs travels together. */
@@ -69,7 +77,7 @@ export class Room {
   heartbeat(): void {
     this.presence.sweep(this.#now());
     if (!this.presence.isSilent) this.#share(this.presence.announce());
-    for (const connection of this.#connections) connection.probe(false);
+    for (const connection of this.#connections) connection.heartbeat();
   }
 
   /** Sends what is waiting now, instead of at the next scheduled moment. */
@@ -114,6 +122,8 @@ export class Connection {
   /** What the other side has, as far as we know. Null until it first tells us. */
   #theirs: VersionVector | null = null;
   readonly #changed = new Set<string>();
+  #longMessages = 0;
+  #arriving: { message: number; parts: Map<number, Uint8Array>; isMoving: boolean } | null = null;
 
   constructor(room: Room, send: (bytes: Uint8Array<ArrayBuffer>) => void) {
     this.#room = room;
@@ -126,7 +136,17 @@ export class Connection {
   }
 
   post(message: Message): void {
-    this.#send(encodeMessage(message));
+    const bytes = encodeMessage(message);
+    if (bytes.length <= PART_SIZE) {
+      this.#send(bytes);
+      return;
+    }
+    const id = this.#longMessages++;
+    const count = Math.ceil(bytes.length / PART_SIZE);
+    for (let index = 0; index < count; index++) {
+      const part = bytes.subarray(index * PART_SIZE, (index + 1) * PART_SIZE);
+      this.#send(encodeMessage({ type: 'part', message: id, index, count, bytes: part }));
+    }
   }
 
   /** Throws if the bytes are not a valid message. The document is left untouched when it does. */
@@ -141,6 +161,9 @@ export class Connection {
       // Something before this went missing. Saying what we have makes the other side fill it in.
       if (result === 'gap') this.probe(false);
       else this.#theirs?.merge(message.delta.to);
+    } else if (message.type === 'part') {
+      const whole = this.#assemble(message);
+      if (whole) this.receive(whole);
     } else {
       if (message.presence.state === null) this.replicas.delete(message.presence.replica);
       else this.replicas.add(message.presence.replica);
@@ -150,6 +173,39 @@ export class Connection {
 
   probe(wantsReply: boolean): void {
     this.post({ type: 'have', vector: this.#room.doc.vector, wantsReply });
+  }
+
+  heartbeat(): void {
+    // Halfway through a long message, "this is what I have" would make them start it all again. But
+    // if none of it has arrived since the last time, a part was lost and starting again is right.
+    if (this.#arriving?.isMoving) {
+      this.#arriving.isMoving = false;
+      return;
+    }
+    this.#arriving = null;
+    this.probe(false);
+  }
+
+  /** Collects the parts of one long message, and returns it once they are all here. */
+  #assemble({ message, index, count, bytes }: Part): Uint8Array | null {
+    if (this.#arriving?.message !== message) {
+      this.#arriving = { message, parts: new Map(), isMoving: true };
+    }
+    const { parts } = this.#arriving;
+    parts.set(index, bytes.slice());
+    this.#arriving.isMoving = true;
+    if (parts.size < count) return null;
+    this.#arriving = null;
+    const whole = new Uint8Array([...parts.values()].reduce((sum, part) => sum + part.length, 0));
+    let at = 0;
+    for (let i = 0; i < count; i++) {
+      const part = parts.get(i);
+      if (!part) throw new Error('Parts do not add up to a message');
+      whole.set(part, at);
+      at += part.length;
+    }
+    if (whole[0] === PART_TYPE) throw new Error('A part cannot hold another part');
+    return whole;
   }
 
   mark(entities: ReadonlySet<string>): void {

@@ -1,5 +1,6 @@
 import { drawShape } from './drawing.ts';
 import { expand } from './geometry.ts';
+import { imageType, toBase64 } from './image.ts';
 import { n } from './ink.ts';
 import type { BoardTheme } from './palette.ts';
 import type { Placed, Scene } from './scene.ts';
@@ -26,7 +27,7 @@ export function toSvg(scene: Scene, shapes: readonly Placed[], options: SvgOptio
     );
   }
   for (const shape of shapes) {
-    const { paths, text, offset } = drawShape(shape, theme, measure);
+    const { paths, text, image, offset } = drawShape(shape, theme, measure);
     const moved =
       offset.x || offset.y ? ` transform="translate(${n(offset.x)} ${n(offset.y)})"` : '';
     for (const { d, fill, stroke, width } of paths) {
@@ -34,6 +35,13 @@ export function toSvg(scene: Scene, shapes: readonly Placed[], options: SvgOptio
         ? ` stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"`
         : '';
       parts.push(`<path d="${d}" fill="${fill ?? 'none'}"${line}${moved}/>`);
+    }
+    const type = image && imageType(image.data);
+    if (type) {
+      const { x, y, w, h, data } = image;
+      parts.push(
+        `<image x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" preserveAspectRatio="none" href="data:${type};base64,${toBase64(data)}"/>`,
+      );
     }
     if (text) {
       const anchor = text.align === 'center' ? ' text-anchor="middle"' : '';

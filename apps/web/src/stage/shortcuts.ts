@@ -1,5 +1,6 @@
-import { type Editor, parseClip, type Tool } from '@driftless/board';
+import { type Editor, isBox, parseClip, type Tool } from '@driftless/board';
 import { useEffect, useRef } from 'react';
+import { addPictures, pictureFiles } from './pictures.ts';
 
 export const TOOL_KEYS: Readonly<Record<string, Tool>> = {
   v: 'select',
@@ -76,8 +77,10 @@ export function useShortcuts(
         if (isElsewhere(event)) return;
         const source = event.clipboardData?.getData('text/plain') ?? '';
         const clip = parseClip(source);
+        const files = pictureFiles(event.clipboardData);
         event.preventDefault();
         if (clip) editor.paste(clip);
+        else if (files.length > 0) void addPictures(editor, files);
         else if (source.trim()) pasteText(editor, source.trim().slice(0, 5000));
       },
       { signal },
@@ -128,7 +131,7 @@ function handleKey(editor: Editor, event: KeyboardEvent): boolean {
     else editor.select([]);
   } else if (key === 'enter') {
     const [shape, another] = editor.selected();
-    if (!shape || another || shape.kind === 'ink' || shape.kind === 'arrow') return false;
+    if (!shape || another || !isBox(shape)) return false;
     editor.startEditing(shape.id);
   } else if (key === ']') editor.restack('forward');
   else if (key === '[') editor.restack('backward');

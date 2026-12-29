@@ -100,11 +100,11 @@ export class Lab {
 
   #track(toward: Side, bytes: Uint8Array, delay: number): void {
     const { type } = decodeMessage(bytes);
-    if (type === 'delta') this.bytes += bytes.length;
+    if (type === 'delta' || type === 'part') this.bytes += bytes.length;
     const sentAt = performance.now();
     this.packets.push({
       toward,
-      kind: type,
+      kind: type === 'part' ? 'delta' : type,
       size: bytes.length,
       sentAt,
       duration: Math.max(delay, 220),

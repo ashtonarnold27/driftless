@@ -13,9 +13,10 @@ import { type Clip, insertClip, newId, toClip } from './clip.ts';
 import { type Box, curveAt, distance, type Point, round, union } from './geometry.ts';
 import { type Gesture, gestureFor } from './gestures.ts';
 import { BOX_HANDLES, type Handle, handlePosition } from './handles.ts';
+import { placeImage } from './image.ts';
 import type { ColorName } from './palette.ts';
 import { type Placed, Scene } from './scene.ts';
-import { type Fill, FONT_SIZES, type FontSize, type Weight, writeEnd } from './shape.ts';
+import { type Fill, FONT_SIZES, type FontSize, isBox, type Weight, writeEnd } from './shape.ts';
 import type { Guide } from './snap.ts';
 import type { TextChange } from './text-edit.ts';
 import type { Measure } from './text-layout.ts';
@@ -181,11 +182,10 @@ export class Editor {
     this.#style = { ...this.#style, ...style };
     this.#write(() => {
       for (const shape of this.selected()) {
-        const isBox = shape.kind !== 'ink' && shape.kind !== 'arrow';
         if (style.color) this.doc.set(shape.id, 'color', style.color);
         if (style.weight) this.doc.set(shape.id, 'weight', style.weight);
-        if (style.fill && isBox) this.doc.set(shape.id, 'fill', style.fill);
-        if (style.font && isBox) this.doc.set(shape.id, 'font', FONT_SIZES[style.font]);
+        if (style.fill && isBox(shape)) this.doc.set(shape.id, 'fill', style.fill);
+        if (style.font && isBox(shape)) this.doc.set(shape.id, 'font', FONT_SIZES[style.font]);
       }
     });
     this.notify();
@@ -316,7 +316,7 @@ export class Editor {
     if (!shape) {
       this.undoManager.beginGroup();
       this.startEditing(this.create('text', { ...point, y: point.y - 16 }), true);
-    } else if (shape.kind !== 'ink' && shape.kind !== 'arrow') this.startEditing(shape.id);
+    } else if (isBox(shape)) this.startEditing(shape.id);
   }
 
   // Text
@@ -392,14 +392,24 @@ export class Editor {
       // A note in the default black would be a grey sheet. Nobody reaches for a grey note.
       set('color', kind === 'note' && color === 'black' ? 'yellow' : color);
       if (kind !== 'arrow') set('at', [round(at.x), round(at.y)]);
-      if (kind !== 'text' && kind !== 'note') set('weight', weight);
-      if (kind !== 'ink' && kind !== 'arrow') {
+      if (kind !== 'text' && kind !== 'note' && kind !== 'image') set('weight', weight);
+      if (isBox({ kind })) {
         set('font', FONT_SIZES[font]);
         if (kind !== 'text' && kind !== 'note') set('fill', fill);
       }
       for (const [key, value] of Object.entries(fields)) set(key, value);
     });
     return id;
+  }
+
+  /** Adds a picture with its middle at a point. */
+  addImage(
+    data: Uint8Array<ArrayBuffer>,
+    pixels: { width: number; height: number },
+    center: Point,
+  ): string {
+    const { at, size } = placeImage(center, pixels);
+    return this.create('image', { x: at[0], y: at[1] }, { size, data });
   }
 
   /** Deletes shapes. Arrows that pointed at them stay, with their ends where they were. */
@@ -418,7 +428,11 @@ export class Editor {
           }
         }
       }
-      for (const id of gone) this.doc.set(id, 'kind', undefined);
+      for (const id of gone) {
+        this.doc.set(id, 'kind', undefined);
+        // A deleted shape is only a few bytes, except for this. Undo still has it, and puts it back.
+        if (this.doc.get(id, 'data') !== undefined) this.doc.set(id, 'data', undefined);
+      }
     });
   }
 

@@ -12,14 +12,24 @@ import {
 } from '@driftless/crdt';
 
 /**
- * Everything two copies of a board ever say to each other. There are only three kinds of message,
- * and the same three are used between tabs, to a relay, and between the two halves of the lab.
+ * Everything two copies of a board ever say to each other. There are only four kinds of message,
+ * and the same four are used between tabs, to a relay, and between the two halves of the lab.
  */
 export type Message =
   /** "This is everything I have." The other side answers with whatever is missing. */
   | { readonly type: 'have'; readonly vector: VersionVector; readonly wantsReply: boolean }
   | { readonly type: 'delta'; readonly delta: Delta }
-  | { readonly type: 'presence'; readonly presence: PresenceUpdate };
+  | { readonly type: 'presence'; readonly presence: PresenceUpdate }
+  /** A piece of a message that was too long to send in one go. */
+  | ({ readonly type: 'part' } & Part);
+
+export interface Part {
+  /** The same for every piece of one message. */
+  readonly message: number;
+  readonly index: number;
+  readonly count: number;
+  readonly bytes: Uint8Array;
+}
 
 /** Who is here and what they are pointing at. Never stored, and never part of the document. */
 export interface PresenceUpdate {
@@ -30,8 +40,12 @@ export interface PresenceUpdate {
   readonly state: unknown;
 }
 
-const TYPE = { have: 1, delta: 2, presence: 3 } as const;
+const TYPE = { have: 1, delta: 2, presence: 3, part: 4 } as const;
 const MAX_PRESENCE = 4096;
+/** The longest message sent whole. Small enough that a cursor never waits long behind a picture. */
+export const PART_SIZE = 256 * 1024;
+export const PART_TYPE = TYPE.part;
+const MAX_PARTS = 256;
 
 export function encodeMessage(message: Message): Uint8Array<ArrayBuffer> {
   const out = new ByteWriter();
@@ -41,6 +55,11 @@ export function encodeMessage(message: Message): Uint8Array<ArrayBuffer> {
     writeVector(out, message.vector);
   } else if (message.type === 'delta') {
     out.raw(encodeDelta(message.delta));
+  } else if (message.type === 'part') {
+    out.uint(message.message);
+    out.uint(message.index);
+    out.uint(message.count);
+    out.raw(message.bytes);
   } else {
     out.uint(message.presence.replica);
     out.uint(message.presence.clock);
@@ -65,6 +84,11 @@ export function decodeMessage(bytes: Uint8Array): Message {
       type: 'presence',
       presence: { replica, clock: input.uint(), state: JSON.parse(input.string()) },
     };
+  }
+  if (type === TYPE.part) {
+    const [message, index, count] = [input.uint(), input.uint(), input.uint()];
+    if (count > MAX_PARTS || index >= count) throw new Error('Part out of range');
+    return { type: 'part', message, index, count, bytes: input.rest() };
   }
   throw new Error(`Unknown message type ${type}`);
 }

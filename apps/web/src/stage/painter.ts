@@ -10,6 +10,7 @@ import {
   union,
 } from '@driftless/board';
 import { BOARD_FONT, measureText } from './measure.ts';
+import { pictureOf } from './pictures.ts';
 
 interface Prepared {
   readonly theme: BoardTheme;
@@ -124,6 +125,7 @@ export class Painter {
     context.fillRect(patch.x, patch.y, patch.w, patch.h);
     if (frame.showGrid) paintGrid(context, frame, patch, pixelRatio, left, top);
     context.setTransform(scale, 0, 0, scale, -left, -top);
+    context.imageSmoothingQuality = 'high';
     context.lineCap = 'round';
     context.lineJoin = 'round';
     const area = {
@@ -147,7 +149,7 @@ export class Painter {
       this.#prepared.set(shape, prepared);
     }
     const { drawing, paths } = prepared;
-    const { offset, text } = drawing;
+    const { offset, text, image } = drawing;
     const isMoved = offset.x !== 0 || offset.y !== 0;
     if (isMoved) context.translate(offset.x, offset.y);
     for (const [i, { fill, stroke, width }] of drawing.paths.entries()) {
@@ -162,6 +164,10 @@ export class Painter {
         context.lineWidth = Math.max(width, 0.8 / camera.zoom);
         context.stroke(path);
       }
+    }
+    if (image) {
+      const picture = pictureOf(image.data);
+      if (picture) context.drawImage(picture, image.x, image.y, image.w, image.h);
     }
     if (isMoved) context.translate(-offset.x, -offset.y);
     if (!text || !withText) return;

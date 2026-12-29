@@ -1,5 +1,5 @@
 import { type Box, distance, lerp, type Point } from './geometry.ts';
-import type { ArrowEnd, ArrowShape, BoxShape, InkShape } from './shape.ts';
+import type { ArrowEnd, ArrowShape, BoxShape, ImageShape, InkShape } from './shape.ts';
 
 /** The drawn path of an arrow once both ends have found their targets. */
 export interface Route {
@@ -11,7 +11,7 @@ export interface Route {
 /** Space left between an arrow and the shape it points at. */
 const GAP = 7;
 
-export type Target = BoxShape | InkShape;
+export type Target = BoxShape | ImageShape | InkShape;
 
 /**
  * Works out where an arrow runs. This is derived every time and never stored, so an arrow follows a

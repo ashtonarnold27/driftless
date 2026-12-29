@@ -1,6 +1,7 @@
 import { type Editor, THEMES, type ThemeName, toSvg } from '@driftless/board';
 import { BOARD_FONT, measureText } from '../stage/measure.ts';
 import { renderImage } from '../stage/painter.ts';
+import { loadPictures } from '../stage/pictures.ts';
 
 export function saveFile(content: BlobPart, type: string, name: string): void {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -31,7 +32,9 @@ export function exportSvg(editor: Editor, theme: ThemeName, name: string): boole
 }
 
 export async function exportPng(editor: Editor, theme: ThemeName, name: string): Promise<boolean> {
-  const canvas = renderImage(editor.scene, subject(editor), THEMES[theme], {
+  const shapes = subject(editor);
+  await loadPictures(shapes);
+  const canvas = renderImage(editor.scene, shapes, THEMES[theme], {
     maxSide: 8000,
     scale: 2,
   });

@@ -1,5 +1,5 @@
 import type { Route } from './connector.ts';
-import type { Point } from './geometry.ts';
+import type { Box, Point } from './geometry.ts';
 import { n, strokeOutline } from './ink.ts';
 import type { BoardTheme } from './palette.ts';
 import type { Placed } from './scene.ts';
@@ -13,6 +13,7 @@ import { fitText, LINE_HEIGHT, layoutText, type Measure } from './text-layout.ts
 export interface Drawing {
   readonly paths: readonly DrawnPath[];
   readonly text: DrawnText | null;
+  readonly image: DrawnImage | null;
   /** Where the paths are drawn relative to. */
   readonly offset: Point;
 }
@@ -22,6 +23,10 @@ export interface DrawnPath {
   readonly fill: string | null;
   readonly stroke: string | null;
   readonly width: number;
+}
+
+export interface DrawnImage extends Box {
+  readonly data: Uint8Array<ArrayBuffer>;
 }
 
 export interface DrawnText {
@@ -40,7 +45,7 @@ export function drawShape(shape: Placed, theme: BoardTheme, measure: Measure): D
   if (shape.kind === 'ink') {
     const d = strokeOutline(shape.points, width * 1.5);
     const paths = [{ d, fill: swatch.ink, stroke: null, width: 0 }];
-    return { paths, text: null, offset: shape.origin };
+    return { paths, text: null, image: null, offset: shape.origin };
   }
   if (shape.kind === 'arrow') {
     const { start, control, end } = shape.route;
@@ -52,10 +57,27 @@ export function drawShape(shape: Placed, theme: BoardTheme, measure: Measure): D
         { d: arrowHead(shape.route, width), ...line },
       ],
       text: null,
+      image: null,
       offset: NONE,
     };
   }
-  return { paths: boxPaths(shape, theme), text: boxText(shape, theme, measure), offset: NONE };
+  if (shape.kind === 'image') {
+    // The tinted sheet is what shows while the picture is being decoded, or if it cannot be.
+    const { x, y, w, h, data } = shape;
+    const sheet = { d: `M${n(x)} ${n(y)}h${n(w)}v${n(h)}h${n(-w)}Z`, fill: swatch.tint };
+    return {
+      paths: [{ ...sheet, stroke: null, width: 0 }],
+      text: null,
+      image: { x, y, w, h, data },
+      offset: NONE,
+    };
+  }
+  return {
+    paths: boxPaths(shape, theme),
+    text: boxText(shape, theme, measure),
+    image: null,
+    offset: NONE,
+  };
 }
 
 function boxPaths(shape: BoxShape, theme: BoardTheme): DrawnPath[] {

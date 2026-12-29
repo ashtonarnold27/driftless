@@ -18,13 +18,14 @@ export interface Relay {
 }
 
 const HEARTBEAT = 20_000;
-const MAX_MESSAGE = 8 * 1024 * 1024;
+/** Longer messages arrive in parts, so nobody has a reason to send more than this at once. */
+const MAX_MESSAGE = 1024 * 1024;
 /** Somebody this far behind is better off reconnecting, which sends only what they still need. */
-const MAX_BACKLOG = 16 * 1024 * 1024;
+const MAX_BACKLOG = 64 * 1024 * 1024;
 const MAX_PEOPLE = 200;
 /** What one connection may send: a steady rate, and room for a burst when a long absence ends. */
 const BYTES_PER_SECOND = 1024 * 1024;
-const BURST = 24 * 1024 * 1024;
+const BURST = 40 * 1024 * 1024;
 
 const CLOSE = { badMessage: 1007, tooMuch: 1008, full: 1009, tryAgain: 1013 } as const;
 

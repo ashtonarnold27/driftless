@@ -150,3 +150,36 @@ test('looks the same after partial repaints as after drawing everything again', 
   // That comes to about a hundred pixels here. Missing one repaint comes to thousands.
   expect(different).toBeLessThan(400);
 });
+
+test('adds a picture, and shows it to somebody else', async ({ page, context }) => {
+  const url = await newBoard(page);
+  const other = await context.newPage();
+  await other.goto(url);
+  const png = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(3000, 1500);
+    const context = canvas.getContext('2d');
+    if (!context) return [];
+    context.fillStyle = '#ff0000';
+    context.fillRect(0, 0, 3000, 1500);
+    const blob = await canvas.convertToBlob({ type: 'image/png' });
+    return [...new Uint8Array(await blob.arrayBuffer())];
+  });
+  await page
+    .getByLabel('Picture files')
+    .setInputFiles({ name: 'red.png', mimeType: 'image/png', buffer: Buffer.from(png) });
+  for (const each of [page, other]) {
+    await expect
+      .poll(async () => (await readBoard(each)).map(({ kind }) => kind))
+      .toEqual(['image']);
+    await each.bringToFront();
+    await expect
+      .poll(() =>
+        each.evaluate(() => {
+          const canvas = document.querySelector<HTMLCanvasElement>('[role=application] canvas');
+          const middle = [(canvas?.width ?? 0) / 2, (canvas?.height ?? 0) / 2] as const;
+          return [...(canvas?.getContext('2d')?.getImageData(...middle, 1, 1).data ?? [])];
+        }),
+      )
+      .toEqual([255, 0, 0, 255].map((value) => expect.closeTo(value, -1)));
+  }
+});

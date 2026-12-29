@@ -237,7 +237,7 @@ function hitShape(shape: Placed, point: Point, tolerance: number): 'solid' | 'ho
     return nearLine(shape.points, local, reach);
   }
   if (!isInside(shape, point, tolerance)) return null;
-  if (shape.kind === 'text' || shape.kind === 'note') return 'solid';
+  if (shape.kind === 'text' || shape.kind === 'note' || shape.kind === 'image') return 'solid';
   if (shape.fill !== 'none') return 'solid';
   // Something so small that it is all edge.
   if (Math.min(shape.w, shape.h) < tolerance * 4) return 'solid';

@@ -1,5 +1,6 @@
 import { type Doc, keysBetween, type Value } from '@driftless/crdt';
 import { type Point, round } from './geometry.ts';
+import { toBase64 } from './image.ts';
 import type { Placed, Scene } from './scene.ts';
 import { readShape } from './shape.ts';
 
@@ -99,9 +100,7 @@ function moveEnd(value: Value, offset: Point, ids: ReadonlyMap<string, string>):
 
 function encode(value: Value): ClipValue {
   if (value instanceof Uint8Array) {
-    let binary = '';
-    for (const byte of value) binary += String.fromCharCode(byte);
-    return { bytes: btoa(binary) };
+    return { bytes: toBase64(value) };
   }
   if (Array.isArray(value)) return value.map(encode);
   return value as ClipValue;

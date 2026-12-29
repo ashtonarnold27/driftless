@@ -10,6 +10,7 @@ export {
 export { bendPoint, type Route, routeArrow } from './connector.ts';
 export {
   type Drawing,
+  type DrawnImage,
   type DrawnPath,
   type DrawnText,
   drawShape,
@@ -30,6 +31,7 @@ export {
 } from './editor.ts';
 export * from './geometry.ts';
 export { BOX_HANDLES, type Handle, handleCursor, handlePosition } from './handles.ts';
+export { imageType } from './image.ts';
 export {
   CHUNK,
   chunkKey,
@@ -53,6 +55,8 @@ export {
   type Fill,
   FONT_SIZES,
   type FontSize,
+  type ImageShape,
+  isBox,
   readShape,
   type Shape,
   type ShapeKind,

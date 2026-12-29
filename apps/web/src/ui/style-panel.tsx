@@ -5,6 +5,7 @@ import {
   type Fill,
   FONT_SIZES,
   type FontSize,
+  isBox,
   THEMES,
   type ThemeName,
   type Weight,
@@ -43,6 +44,7 @@ function describe(editor: Editor): string {
     const isBox = tool === 'rect' || tool === 'ellipse' || tool === 'diamond';
     return JSON.stringify({
       ...style,
+      hasColor: true,
       hasLine: isBox || tool === 'draw' || tool === 'arrow',
       hasFill: isBox,
       hasText: isBox || tool === 'text' || tool === 'note',
@@ -50,16 +52,17 @@ function describe(editor: Editor): string {
       movable: 0,
     });
   }
-  const boxes = shapes.filter(({ kind }) => kind !== 'ink' && kind !== 'arrow');
-  const fonts = boxes.map((shape) => {
-    const font = 'font' in shape ? shape.font : 0;
+  const boxes = shapes.filter(isBox);
+  const fonts = boxes.map(({ font }) => {
     return SIZES.find(([name]) => FONT_SIZES[name] === font)?.[0] ?? '';
   });
   const filled = boxes.filter(({ kind }) => kind !== 'text' && kind !== 'note');
-  const lined = shapes.filter(({ kind }) => kind !== 'text' && kind !== 'note');
+  const lined = shapes.filter(({ kind }) => !['text', 'note', 'image'].includes(kind));
+  const inked = shapes.filter(({ kind }) => kind !== 'image');
   return JSON.stringify({
-    color: shared(shapes.map(({ color }) => color)),
-    fill: shared(filled.map((shape) => ('fill' in shape ? shape.fill : 'none'))),
+    color: shared(inked.map(({ color }) => color)),
+    hasColor: inked.length > 0,
+    fill: shared(filled.map((shape) => shape.fill)),
     weight: shared(lined.map(({ weight }) => weight)),
     font: shared(fonts),
     hasLine: lined.length > 0,
@@ -75,6 +78,7 @@ interface Description {
   readonly fill: Fill | null;
   readonly weight: Weight | null;
   readonly font: FontSize | null;
+  readonly hasColor: boolean;
   readonly hasLine: boolean;
   readonly hasFill: boolean;
   readonly hasText: boolean;
@@ -89,19 +93,21 @@ export function StylePanel({ editor, theme }: { editor: Editor; theme: ThemeName
   const { swatches } = THEMES[theme];
   return (
     <section className="style-panel" aria-label="Style">
-      <div className="row swatches">
-        {COLORS.map((color) => (
-          <button
-            key={color}
-            type="button"
-            aria-label={color}
-            aria-pressed={now.color === color}
-            className="swatch"
-            style={{ '--ink': swatches[color].ink, '--tint': swatches[color].tint }}
-            onClick={() => editor.setStyle({ color })}
-          />
-        ))}
-      </div>
+      {now.hasColor && (
+        <div className="row swatches">
+          {COLORS.map((color) => (
+            <button
+              key={color}
+              type="button"
+              aria-label={color}
+              aria-pressed={now.color === color}
+              className="swatch"
+              style={{ '--ink': swatches[color].ink, '--tint': swatches[color].tint }}
+              onClick={() => editor.setStyle({ color })}
+            />
+          ))}
+        </div>
+      )}
       {now.hasLine && (
         <div className="row segmented">
           {(['thin', 'medium', 'thick'] as const).map((weight, i) => (

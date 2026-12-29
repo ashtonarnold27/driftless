@@ -441,7 +441,7 @@
 
   .tool {
     flex: 1 1 0;
-    min-width: 28px;
+    min-width: 0;
     height: 44px;
   }
 

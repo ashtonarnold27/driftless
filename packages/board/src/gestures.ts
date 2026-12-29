@@ -199,12 +199,12 @@ function resizeGesture(editor: Editor, handle: BoxHandle): Gesture {
   const shapes = editor.selected();
   const from = union(shapes.map(frameOf)) as Box;
   const isCorner = handle.x !== 0 && handle.y !== 0;
-  // Letters cannot be stretched, so a corner scales anything with plain text in it evenly.
-  const hasText = shapes.some(({ kind }) => kind === 'text');
+  // Letters cannot be stretched and pictures should not be, so a corner scales these evenly.
+  const isRigid = shapes.some(({ kind }) => kind === 'text' || kind === 'image');
   return {
     move(now) {
       const options = {
-        keepRatio: now.shift || (isCorner && hasText),
+        keepRatio: now.shift || (isCorner && isRigid),
         fromCenter: now.alt,
       };
       const to = resizeBox(from, handle, editor.toBoard(now), options);

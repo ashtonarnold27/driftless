@@ -5,7 +5,7 @@ import { COLORS, type ColorName } from './palette.ts';
 
 export const BOX_KINDS = ['rect', 'ellipse', 'diamond', 'note', 'text'] as const;
 export type BoxKind = (typeof BOX_KINDS)[number];
-export type ShapeKind = BoxKind | 'ink' | 'arrow';
+export type ShapeKind = BoxKind | 'image' | 'ink' | 'arrow';
 
 export const FILLS = ['none', 'tint'] as const;
 export type Fill = (typeof FILLS)[number];
@@ -40,6 +40,16 @@ export interface InkShape extends Common, Box {
   readonly scale: Point;
 }
 
+export interface ImageShape extends Common, Box {
+  readonly kind: 'image';
+  /**
+   * An encoded picture, exactly as stored. It is a field of its own, so moving a picture sends a few
+   * bytes and not the picture. The array stays the same object until somebody replaces it, which
+   * makes it a good key for a cache.
+   */
+  readonly data: Uint8Array<ArrayBuffer>;
+}
+
 /** One end of an arrow: a point, and perhaps a shape that it sticks to. */
 export interface ArrowEnd extends Point {
   readonly target: string | null;
@@ -56,7 +66,12 @@ export interface ArrowShape extends Common {
   readonly bend: number;
 }
 
-export type Shape = BoxShape | InkShape | ArrowShape;
+/** Whether words can be written in it. */
+export function isBox(shape: { readonly kind: ShapeKind }): shape is BoxShape {
+  return BOX_KINDS.some((kind) => kind === shape.kind);
+}
+
+export type Shape = BoxShape | ImageShape | InkShape | ArrowShape;
 
 /**
  * Turns replicated fields into a shape, or null if there is none.
@@ -85,21 +100,31 @@ export function readShape(entity: Entity): Shape | null {
       bend: clamp(number(field('bend'), 0), -2, 2),
     };
   }
+  if (kind === 'image') {
+    const data = field('data');
+    if (!(data instanceof Uint8Array)) return null;
+    return { ...common, ...readBox(field), kind, data: data as Uint8Array<ArrayBuffer> };
+  }
   const boxKind = BOX_KINDS.find((known) => known === kind);
   if (!boxKind) return null;
-  const at = pair(field('at'), { x: 0, y: 0 });
-  const size = pair(field('size'), { x: 1, y: 1 });
   const wrap = field('wrap');
   return {
     ...common,
-    ...at,
+    ...readBox(field),
     kind: boxKind,
-    w: clamp(size.x, 1, 1e6),
-    h: clamp(size.y, 1, 1e6),
     fill: oneOf(FILLS, field('fill'), 'none'),
     font: clamp(number(field('font'), FONT_SIZES.medium), 4, 1000),
     wrap: typeof wrap === 'number' && wrap > 0 ? wrap : null,
     text: entity.texts.get('text')?.toString() ?? '',
+  };
+}
+
+function readBox(field: (key: string) => Value | undefined): Box {
+  const size = pair(field('size'), { x: 1, y: 1 });
+  return {
+    ...pair(field('at'), { x: 0, y: 0 }),
+    w: clamp(size.x, 1, 1e6),
+    h: clamp(size.y, 1, 1e6),
   };
 }
 

@@ -71,6 +71,17 @@ function OpenBoard({ db, session }: { db: Database; session: BoardSession }) {
   const followed = useRef<number | null>(null);
   followed.current = following;
 
+  // A board that was opened from a link starts out empty and arrives a moment later.
+  useEffect(() => {
+    if (editor.scene.size > 0) return;
+    const stop = session.doc.onChange(({ edits }) => {
+      if (editor.scene.size === 0) return;
+      if (edits.length === 0) editor.zoomToFit();
+      stop();
+    });
+    return stop;
+  }, [editor, session]);
+
   const onPeople = (now: readonly Person[]) => {
     const target = now.find(({ replica }) => replica === followed.current);
     if (target) {

@@ -5,6 +5,7 @@ import { type Person, readPeople } from '../session/people.ts';
 import { loadBoardFont, measureText } from './measure.ts';
 import { Overlay } from './overlay.ts';
 import { Painter } from './painter.ts';
+import { addPictures, onPicture, pictureFiles } from './pictures.ts';
 import { PointerControls } from './pointer.ts';
 import { useShortcuts } from './shortcuts.ts';
 import { TextField } from './text-field.tsx';
@@ -127,6 +128,14 @@ export function Stage(props: StageProps) {
         if (!editor.isBusy) pointer.updateCursor();
         schedule();
       }),
+      onPicture((data) => {
+        for (const shape of editor.scene.ordered()) {
+          if (shape.kind !== 'image' || shape.data !== data) continue;
+          painter.invalidate(editor.scene.box(shape.id) ?? null);
+          isStale = true;
+        }
+        schedule();
+      }),
       room.presence.onChange(() => {
         people = readPeople(room);
         schedule();
@@ -153,8 +162,21 @@ export function Stage(props: StageProps) {
   useEffect(() => requestPaint.current(), [theme]);
 
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the canvas takes the keyboard shortcuts
-    <div ref={surface} className="stage" tabIndex={0} role="application" aria-label={label}>
+    <div
+      ref={surface}
+      className="stage"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: the canvas takes the keyboard shortcuts
+      tabIndex={0}
+      role="application"
+      aria-label={label}
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        const { left, top } = event.currentTarget.getBoundingClientRect();
+        const at = editor.toBoard({ x: event.clientX - left, y: event.clientY - top });
+        void addPictures(editor, pictureFiles(event.dataTransfer), at);
+      }}
+    >
       <canvas ref={shapes} />
       <canvas ref={marks} />
       <EditingLayer editor={editor} theme={theme} />
