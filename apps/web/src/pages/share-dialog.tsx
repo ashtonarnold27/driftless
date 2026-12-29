@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { canConnectDirectly, type DirectLink } from '../net/direct.ts';
 import { defaultRelay } from '../net/relay.ts';
+import { isInvitation } from '../net/ticket.ts';
 import { loadProfile, saveProfile } from '../session/profile.ts';
 import type { BoardSession } from '../session/session.ts';
 import type { Database } from '../store/database.ts';
@@ -210,6 +211,12 @@ export function JoinDialog({
       setProblem('This browser cannot connect to others directly.');
       return;
     }
+    if (!isInvitation(invitation)) {
+      setProblem(
+        'Part of this link is missing. Ask for it again, or use this empty board for yourself.',
+      );
+      return;
+    }
     let isOpen = true;
     let link: DirectLink | null = null;
     session.reply(invitation).then(
@@ -235,14 +242,18 @@ export function JoinDialog({
 
   return (
     <Dialog title="You are invited to a board" onClose={onClose}>
-      <NameField session={session} />
+      <p>
+        Driftless is a whiteboard for drawing together. There is nothing to install and no account
+        to make.
+      </p>
+      {!problem && <NameField session={session} />}
       <Problem text={problem} />
       {!problem && !reply && <p>Preparing your reply.</p>}
       {reply && (
         <>
           <p>
-            One more step. Send this back to whoever invited you, and keep this page open. The board
-            appears as soon as they have pasted it.
+            One more step. Send this reply back to whoever invited you, and keep this page open. The
+            board appears as soon as they have pasted it.
           </p>
           <CopyRow label="Your reply" value={reply} action="Copy reply" />
           <Connecting text="Waiting for them" />

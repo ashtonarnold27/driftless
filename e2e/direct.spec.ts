@@ -151,3 +151,10 @@ test('a guest can bring somebody else, who reaches everyone through them', async
   ).toHaveCount(2);
   for (const page of people) await page.context().close();
 });
+
+test('explains itself when a link was cut short on the way', async ({ page }) => {
+  await page.goto('./#/meet/AeGk3nQxT5b8LwZr/AQ');
+  const dialog = page.getByRole('dialog', { name: 'You are invited to a board' });
+  await expect(dialog.getByRole('alert')).toContainText('Part of this link is missing');
+  await expect(dialog.getByRole('heading')).toBeFocused();
+});

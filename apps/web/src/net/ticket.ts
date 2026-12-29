@@ -184,3 +184,12 @@ function checksum(bytes: Uint8Array): [number, number] {
   for (const byte of bytes) sum = (sum * 31 + byte) & 0xffff;
   return [sum >> 8, sum & 0xff];
 }
+
+/** Whether this is a whole invitation. Links get cut short when somebody copies part of one. */
+export function isInvitation(code: string): boolean {
+  try {
+    return decodeTicket(code).type === 'offer';
+  } catch {
+    return false;
+  }
+}

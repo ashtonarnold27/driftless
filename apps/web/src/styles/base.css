@@ -179,6 +179,10 @@ dialog::backdrop {
   justify-content: space-between;
 }
 
+.dialog-body h2:focus {
+  outline: none;
+}
+
 .dialog-body h2 {
   margin: 0;
   font-size: 19px;
