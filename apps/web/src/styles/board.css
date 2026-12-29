@@ -473,3 +473,18 @@
     right: 8px;
   }
 }
+
+/* A short laptop window still has to show every tool. */
+@media (max-height: 690px) and (min-width: 721px) {
+  .board .tool {
+    height: 31px;
+  }
+
+  .board .rail {
+    padding-top: 4px;
+  }
+
+  .board .rail hr {
+    margin: 3px 0;
+  }
+}
