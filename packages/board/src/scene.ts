@@ -224,8 +224,9 @@ function drawnBox(shape: Placed): Box {
     return expand(box ?? boxFromPoints(shape.from, shape.to), line * 3 + 6);
   }
   const { x, y, w, h, kind } = shape;
-  // Some letters lean a little way out of their line.
-  return expand({ x, y, w, h }, kind === 'text' ? shape.font * 0.15 : line);
+  // Some letters lean a little way out of their line, and a pen pressed hard draws wide.
+  const margin = kind === 'text' ? shape.font * 0.15 : kind === 'ink' ? line * 1.25 : line;
+  return expand({ x, y, w, h }, margin);
 }
 
 function hitShape(shape: Placed, point: Point, tolerance: number): 'solid' | 'hollow' | null {
