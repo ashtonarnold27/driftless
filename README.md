@@ -45,7 +45,7 @@ Every board keeps its own past, thinner the longer ago it was. Any moment can be
   even from the [public demo](https://ashtonarnold27.github.io/driftless/), which is only files. A board can
   also travel as a file that merges when it is opened, and tabs find each other by themselves.
   [How](docs/adr/0011-introductions-by-hand.md). Links also come as a QR code for a phone, drawn by
-  [250 lines](apps/web/src/ui/qr.ts) of their own.
+  [a small encoder](apps/web/src/ui/qr.ts) of its own.
 - **Can be used without a mouse or a screen.** Tab, Enter and C are enough to make a diagram, and a screen
   reader is told what is on the board and what changes. [How](docs/adr/0014-a-canvas-that-can-be-heard.md).
 - **Exports** PNG and SVG that match the screen.
