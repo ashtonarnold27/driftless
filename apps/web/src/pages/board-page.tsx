@@ -4,6 +4,7 @@ import { exportPng, exportSvg, fileName, saveFile, thumbnail } from '../session/
 import { encodeFile, FILE_EXTENSION } from '../session/file.ts';
 import type { Person } from '../session/people.ts';
 import { loadProfile } from '../session/profile.ts';
+import { Replay } from '../session/replay.ts';
 import { BoardSession } from '../session/session.ts';
 import { Stage } from '../stage/stage.tsx';
 import type { Database } from '../store/database.ts';
@@ -16,6 +17,7 @@ import { StylePanel } from '../ui/style-panel.tsx';
 import { toggleTheme, useTheme } from '../ui/theme.ts';
 import { ToolRail } from '../ui/tool-rail.tsx';
 import { useEditor } from '../ui/use-editor.ts';
+import { HistoryBar } from './history-bar.tsx';
 import { JoinDialog, ShareDialog } from './share-dialog.tsx';
 import { plantStarter } from './starter.ts';
 
@@ -44,7 +46,7 @@ export function BoardPage({ db, id, isInvited, invitation, isStarter }: BoardPag
       const relay = defaultRelay();
       const isShared = record?.shared || isInvited;
       if (isShared && !record?.shared) await db.updateBoard(id, { shared: true });
-      if (!record && isStarter) plantStarter(next);
+      if (!record && isStarter) next.recorder.compose(() => plantStarter(next));
       // The page can be closed between saving a board and noting its name in the list.
       if (!record || record.name !== next.name) await db.updateBoard(id, { name: next.name });
       if (relay && isShared) next.goOnline(relay);
@@ -95,6 +97,8 @@ function OpenBoard({
   const [dialog, setDialog] = useState<'share' | 'join' | 'export' | 'keys' | null>(
     invitation ? 'join' : null,
   );
+  const [replay, setReplay] = useState<Replay | null>(null);
+  const shown = replay?.editor ?? editor;
   const roster = useRef('');
   const followed = useRef<number | null>(null);
   followed.current = following;
@@ -126,8 +130,16 @@ function OpenBoard({
     setPeople(now);
   };
 
+  const toggleReplay = async () => {
+    if (replay) return setReplay(null);
+    editor.stopEditing();
+    setFollowing(null);
+    setReplay(await Replay.open(session));
+  };
+  useEffect(() => () => replay?.dispose(), [replay]);
+
   return (
-    <div className="board">
+    <div className="board" data-past={replay !== null || undefined}>
       <header className="title-block">
         <a href="#/" className="home-link" aria-label="All boards">
           <Logo />
@@ -136,6 +148,16 @@ function OpenBoard({
         <Status session={session} />
         <div className="title-actions">
           <Avatars people={people} theme={theme} following={following} onFollow={setFollowing} />
+          <button
+            type="button"
+            className="quiet history-button"
+            aria-label="Look back at earlier versions"
+            aria-pressed={replay !== null}
+            title="History"
+            onClick={toggleReplay}
+          >
+            <Icon name="history" size={18} />
+          </button>
           <button
             type="button"
             className="quiet"
@@ -159,7 +181,7 @@ function OpenBoard({
         onPointerDownCapture={() => setFollowing(null)}
         onWheelCapture={() => setFollowing(null)}
       >
-        <Neatline editor={editor} />
+        <Neatline editor={shown} />
         <Stage
           editor={editor}
           room={room}
@@ -168,13 +190,25 @@ function OpenBoard({
           onCursor={(point) => session.presence.setCursor(point)}
           onPeople={onPeople}
           onReady={() => editor.zoomToFit()}
-          ownsKeyboard={dialog === null}
+          ownsKeyboard={dialog === null && !replay}
         />
         <StylePanel editor={editor} theme={theme} />
         <EmptyHint session={session} />
+        {replay && (
+          <div className="past">
+            <Stage
+              editor={replay.editor}
+              room={replay.room}
+              theme={theme}
+              label="An earlier version of the board"
+              ownsKeyboard={dialog === null}
+            />
+            <HistoryBar replay={replay} onClose={() => setReplay(null)} />
+          </div>
+        )}
       </main>
       <footer className="collar">
-        <ScaleBar editor={editor} />
+        <ScaleBar editor={shown} />
         <button type="button" className="quiet keys-link" onClick={() => setDialog('keys')}>
           Shortcuts
         </button>

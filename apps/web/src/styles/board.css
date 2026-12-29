@@ -342,6 +342,115 @@
   color: var(--text);
 }
 
+/* Looking back covers the board that is being worked on, which stays as it is underneath. */
+.past {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: var(--sheet);
+}
+
+.board[data-past] .rail {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.history-button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.history {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+
+.history-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+}
+
+.history-track svg {
+  position: absolute;
+  top: 3px;
+  left: 8px;
+  width: calc(100% - 16px);
+  height: 34px;
+}
+
+.history-track path {
+  fill: none;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.history-track .profile-rest {
+  stroke: var(--line);
+}
+
+.history-track .profile-line {
+  stroke: var(--contour);
+}
+
+.history-track .profile-area {
+  fill: color-mix(in oklab, var(--contour) 22%, transparent);
+}
+
+.history-track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: ew-resize;
+}
+
+.history-track input::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 40px;
+  border: 0;
+  background: linear-gradient(var(--text), var(--text)) center / 2px 100% no-repeat;
+}
+
+.history-track input::-moz-range-thumb {
+  width: 16px;
+  height: 40px;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--text), var(--text)) center / 2px 100% no-repeat;
+}
+
+.history-time {
+  display: grid;
+  width: 112px;
+  margin: 3px 0 0;
+  font-size: 14px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-time small {
+  color: var(--quiet);
+  font-size: 12px;
+}
+
 .empty-hint {
   position: absolute;
   top: 44%;
@@ -454,8 +563,22 @@
     font-size: 0;
   }
 
-  .title-actions .quiet {
+  .title-actions .quiet:not(.history-button) {
     display: none;
+  }
+
+  .history {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .history-track {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .history-time {
+    flex: 1;
   }
 
   .title-actions button {

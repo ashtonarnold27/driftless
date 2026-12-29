@@ -21,7 +21,8 @@ export class Room {
 
   constructor(
     doc: Doc = new Doc(),
-    { schedule = queueMicrotask, now = Date.now }: RoomOptions = {},
+    // Wrapped, because browsers refuse to run it as a method of something else.
+    { schedule = (flush) => queueMicrotask(flush), now = Date.now }: RoomOptions = {},
   ) {
     this.doc = doc;
     this.presence = new Presence(doc.replica);

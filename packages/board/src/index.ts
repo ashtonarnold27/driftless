@@ -50,6 +50,7 @@ export {
   THEMES,
   type ThemeName,
 } from './palette.ts';
+export { restoreShapes } from './restore.ts';
 export { type Placed, Scene } from './scene.ts';
 export {
   type BoxShape,

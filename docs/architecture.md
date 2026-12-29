@@ -88,6 +88,9 @@ IndexedDB gets the same treatment as a person: remember which version it has, se
 After 60 differences they are merged into one. Every open tab saves on its own. That stores some
 writes twice, which costs nothing when merged, and means that no tab depends on another.
 
+A second store keeps the board's past: a delta for every few seconds in which something changed, thinned
+out as it gets older. ([Decision 12](adr/0012-history-is-a-chain-of-deltas.md).)
+
 The app itself is kept by a [service worker](../apps/web/worker.js), so a board opens with no network
 at all and does not only survive losing one.
 

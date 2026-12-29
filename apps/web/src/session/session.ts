@@ -7,6 +7,7 @@ import { connectTabs } from '../net/tabs.ts';
 import { measureText } from '../stage/measure.ts';
 import type { Database } from '../store/database.ts';
 import { Disk } from '../store/disk.ts';
+import { Recorder } from '../store/recorder.ts';
 import { PresenceSender } from './presence-sender.ts';
 import type { Profile } from './profile.ts';
 
@@ -36,6 +37,7 @@ export class BoardSession {
   readonly room: Room;
   readonly editor: Editor;
   readonly presence: PresenceSender;
+  readonly recorder: Recorder;
   readonly #db: Database;
   readonly #disk: Disk;
   readonly #listeners = new Set<() => void>();
@@ -64,6 +66,7 @@ export class BoardSession {
     this.room = new Room(doc, { schedule: (flush) => setTimeout(flush, FLUSH_INTERVAL) });
     this.editor = new Editor(doc, measureText);
     this.presence = new PresenceSender(this.room, this.editor, profile);
+    this.recorder = new Recorder(db, id, doc);
     this.#cleanup.push(connectTabs(this.room, id));
 
     const heartbeat = setInterval(() => this.room.heartbeat(), HEARTBEAT);
@@ -71,6 +74,7 @@ export class BoardSession {
     const onHide = () => {
       if (document.visibilityState !== 'hidden') return;
       void disk.save();
+      void this.recorder.record();
       void this.#updateRecord();
     };
     document.addEventListener('visibilitychange', onHide);
@@ -179,7 +183,7 @@ export class BoardSession {
     for (const stop of this.#cleanup) stop();
     this.editor.dispose();
     this.#listeners.clear();
-    await Promise.all([this.#disk.close(), this.#updateRecord()]);
+    await Promise.all([this.#disk.close(), this.recorder.close(), this.#updateRecord()]);
   }
 
   /** Keeps the list of boards current, without writing to it on every movement of a drag. */

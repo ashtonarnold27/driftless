@@ -76,6 +76,7 @@ export function useShortcuts(
       'paste',
       (event) => {
         if (isElsewhere(event)) return;
+        if (editor.isReadOnly) return;
         const source = event.clipboardData?.getData('text/plain') ?? '';
         const clip = parseClip(source);
         const files = pictureFiles(event.clipboardData);

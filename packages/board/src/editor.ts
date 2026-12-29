@@ -63,6 +63,11 @@ export interface Letter {
   readonly size: number;
 }
 
+export interface EditorOptions {
+  /** For looking at a board without changing it. All that is left is moving around. */
+  readonly isReadOnly?: boolean;
+}
+
 export type Alignment = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';
 
 /**
@@ -75,6 +80,7 @@ export class Editor {
   readonly doc: Doc;
   readonly scene: Scene;
   readonly undoManager: UndoManager;
+  readonly isReadOnly: boolean;
   readonly #listeners = new Set<() => void>();
   readonly #stops: (() => void)[];
   #camera: Camera = { x: 0, y: 0, zoom: 1 };
@@ -91,8 +97,10 @@ export class Editor {
   #hint: string | null = null;
   #version = 0;
 
-  constructor(doc: Doc, measure: Measure) {
+  constructor(doc: Doc, measure: Measure, { isReadOnly = false }: EditorOptions = {}) {
     this.doc = doc;
+    this.isReadOnly = isReadOnly;
+    if (isReadOnly) this.#tool = 'hand';
     this.scene = new Scene(doc, measure);
     this.undoManager = new UndoManager(doc);
     this.#stops = [
@@ -179,6 +187,7 @@ export class Editor {
   }
 
   setTool(tool: Tool): void {
+    if (this.isReadOnly) return;
     this.stopEditing();
     this.cancel();
     this.#tool = tool;
@@ -214,6 +223,7 @@ export class Editor {
   }
 
   selectAll(): void {
+    if (this.isReadOnly) return;
     this.setTool('select');
     this.select(this.scene.ordered().map(({ id }) => id));
   }
@@ -496,6 +506,7 @@ export class Editor {
 
   /** Adds copies and selects them, without disturbing a gesture that is under way. */
   insert(clip: Clip, offset: Point): void {
+    if (this.isReadOnly) return;
     this.select(insertClip(this.doc, this.scene, clip, offset));
   }
 
@@ -578,7 +589,7 @@ export class Editor {
   }
 
   #write(work: () => void): void {
-    this.doc.transact(work);
+    if (!this.isReadOnly) this.doc.transact(work);
   }
 
   #clearMarks(): void {

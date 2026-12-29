@@ -28,6 +28,9 @@ wrote it, which is all there is to the decision.
   never interleave.
 - **Undoes only your own work.** Undo never reverts somebody else, and undoing a deletion keeps what
   others changed in the meantime.
+- **Remembers.** Slide back through how a board came to be, play it, and restore any moment of it.
+  Restoring is an edit: it merges with what others do meanwhile, and can be undone.
+  [How](docs/adr/0012-history-is-a-chain-of-deltas.md).
 - **Draws everything a whiteboard needs.** Pressure-sensitive ink, notes, shapes, text, pictures, and
   arrows that stay attached to what they point at. Snapping, aligning, stacking, day and night.
 - **Or shares through a small relay,** so that people need not be there at the same time. Boards are

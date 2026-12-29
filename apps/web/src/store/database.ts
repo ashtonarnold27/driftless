@@ -1,7 +1,7 @@
 /** The few IndexedDB calls the app needs, as promises. */
 
 const NAME = 'driftless';
-const VERSION = 1;
+const VERSION = 2;
 
 export interface BoardRecord {
   readonly id: string;
@@ -18,6 +18,11 @@ export interface DeltaRecord {
   readonly bytes: Uint8Array;
 }
 
+/** What changed on a board between one moment and the next. */
+export interface StepRecord extends DeltaRecord {
+  readonly at: number;
+}
+
 export class Database {
   readonly #db: IDBDatabase;
   readonly #listeners = new Set<() => void>();
@@ -29,10 +34,15 @@ export class Database {
   static open(factory: IDBFactory = indexedDB): Promise<Database> {
     return new Promise((resolve, reject) => {
       const request = factory.open(NAME, VERSION);
-      request.onupgradeneeded = () => {
+      request.onupgradeneeded = ({ oldVersion }) => {
         const db = request.result;
-        db.createObjectStore('boards', { keyPath: 'id' });
-        db.createObjectStore('deltas', { autoIncrement: true }).createIndex('board', 'board');
+        if (oldVersion < 1) {
+          db.createObjectStore('boards', { keyPath: 'id' });
+          db.createObjectStore('deltas', { autoIncrement: true }).createIndex('board', 'board');
+        }
+        if (oldVersion < 2) {
+          db.createObjectStore('steps', { autoIncrement: true }).createIndex('board', 'board');
+        }
       };
       request.onsuccess = () => {
         // Another tab with a newer version of the app needs this one to let go.
@@ -80,13 +90,15 @@ export class Database {
   }
 
   async deleteBoard(id: string): Promise<void> {
-    await this.#run(['boards', 'deltas'], 'readwrite', (tx) => {
-      const cursor = tx.objectStore('deltas').index('board').openKeyCursor(id);
-      cursor.onsuccess = () => {
-        if (!cursor.result) return;
-        tx.objectStore('deltas').delete(cursor.result.primaryKey);
-        cursor.result.continue();
-      };
+    await this.#run(['boards', 'deltas', 'steps'], 'readwrite', (tx) => {
+      for (const name of ['deltas', 'steps']) {
+        const cursor = tx.objectStore(name).index('board').openKeyCursor(id);
+        cursor.onsuccess = () => {
+          if (!cursor.result) return;
+          tx.objectStore(name).delete(cursor.result.primaryKey);
+          cursor.result.continue();
+        };
+      }
       return tx.objectStore('boards').delete(id);
     });
     this.#notify();
@@ -130,6 +142,31 @@ export class Database {
         if (rows.result.length < 2) return;
         store.add({ board, bytes: combine(rows.result.map(({ bytes }: DeltaRecord) => bytes)) });
         for (const key of keys.result) store.delete(key);
+      };
+      return rows;
+    });
+  }
+
+  steps(board: string): Promise<StepRecord[]> {
+    return this.#run(['steps'], 'readonly', (tx) =>
+      tx.objectStore('steps').index('board').getAll(board),
+    );
+  }
+
+  async appendStep(step: StepRecord): Promise<void> {
+    await this.#run(['steps'], 'readwrite', (tx) => tx.objectStore('steps').add(step));
+  }
+
+  /** Replaces the past of a board. As with `compact`, `change` has to be synchronous. */
+  async rewriteSteps(board: string, change: (steps: StepRecord[]) => StepRecord[]): Promise<void> {
+    await this.#run(['steps'], 'readwrite', (tx) => {
+      const store = tx.objectStore('steps');
+      const keys = store.index('board').getAllKeys(board);
+      const rows = store.index('board').getAll(board);
+      rows.onsuccess = () => {
+        const next = change(rows.result);
+        for (const key of keys.result) store.delete(key);
+        for (const step of next) store.add(step);
       };
       return rows;
     });
