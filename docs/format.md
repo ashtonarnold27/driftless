@@ -18,7 +18,7 @@ code is [`codec.ts`](../packages/crdt/src/codec.ts) and [`bytes.ts`](../packages
 
 | Field                            | Type                                              |
 | -------------------------------- | ------------------------------------------------- |
-| Format version, currently 1      | byte                                              |
+| Format version, currently 2      | byte                                              |
 | What the delta builds on         | `vector`                                          |
 | Every replica mentioned below    | list of `uint`                                    |
 | Every field name mentioned below | list of `string`                                  |
@@ -32,7 +32,8 @@ six or more.
 - A **stamp** is a replica index and a `uint` counter.
 - A **register** is a name index, a stamp and a value.
 - A **text** is a name index, a list of runs, and a list of deletions. A deletion is the stamp of the
-  character and the stamp of the deletion.
+  first character, the stamp of its deletion, and a `uint` for how many follow both without a gap. Version 1
+  had no number there and listed every character. It can still be read.
 
 ### Runs
 

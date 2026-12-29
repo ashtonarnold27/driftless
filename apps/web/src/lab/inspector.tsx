@@ -103,9 +103,9 @@ function readText(doc: Doc, id: string): Cell | null {
   const text = doc.text(id, 'text');
   if (!text) return null;
   const seen = new VersionVector();
-  for (const { stamp, removed } of text.preorder()) {
-    seen.observe(stamp.replica, stamp.clock);
-    if (removed) seen.observe(removed.replica, removed.clock);
+  const { inserts, removes } = text.changesSince(seen.clone());
+  for (const { stamp, length } of [...inserts, ...removes]) {
+    seen.observe(stamp.replica, stamp.clock + length - 1);
   }
   const parts = [...seen.entries()].sort(([x], [y]) => x - y);
   const stamp = parts.map(([replica, clock]) => describeStamp({ replica, clock })).join(', ');

@@ -35,7 +35,7 @@ export {
   type Register,
 } from './doc.ts';
 export { isOrderKey, keyBetween, keysBetween } from './order.ts';
-export { type Anchor, type CharNode, type Side, TextSequence } from './text.ts';
+export { type Anchor, type Letter, type Side, TextSequence } from './text.ts';
 export { fade, type Step, Timeline } from './timeline.ts';
 export { UndoManager } from './undo.ts';
 export { sameValue, type Value } from './value.ts';

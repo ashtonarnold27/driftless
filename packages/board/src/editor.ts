@@ -3,6 +3,7 @@ import {
   type Doc,
   keyBetween,
   keysBetween,
+  type Letter,
   type Stamp,
   UndoManager,
 } from '@driftless/crdt';
@@ -55,12 +56,6 @@ export interface PointerInput extends Point {
   readonly device: 'mouse' | 'pen' | 'touch';
   readonly shift: boolean;
   readonly alt: boolean;
-}
-
-/** One character of a text: which one it is, and how many UTF-16 units it takes. */
-export interface Letter {
-  readonly stamp: Stamp;
-  readonly size: number;
 }
 
 export interface EditorOptions {
@@ -396,7 +391,8 @@ export class Editor {
     let position = 0;
     let caret: Anchor = null;
     const gone: Stamp[] = [];
-    for (const { stamp, size } of older) {
+    for (const { stamp, char } of older) {
+      const size = char.length;
       if (position + size <= at) caret = stamp;
       else if (position < at + removed) gone.push(stamp);
       position += size;
@@ -412,10 +408,7 @@ export class Editor {
   /** The letters of a text as they are now, for `editOlderText` to refer to later. */
   letters(id: string): Letter[] {
     const text = this.doc.text(id, 'text');
-    return (text?.range(0, text.toString().length) ?? []).map(({ stamp, char }) => ({
-      stamp,
-      size: char?.length ?? 0,
-    }));
+    return text?.letters(0, text.length) ?? [];
   }
 
   // Changing the board

@@ -14,3 +14,4 @@ Each page is one choice: what the problem was, what was chosen, and what it cost
 10. [The relay cannot read](0010-the-relay-cannot-read.md)
 11. [Introduce browsers by hand](0011-introductions-by-hand.md)
 12. [History is a chain of deltas](0012-history-is-a-chain-of-deltas.md)
+13. [Keep text as runs, and check it against the plain version](0013-text-is-kept-as-runs.md)

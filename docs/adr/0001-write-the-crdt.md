@@ -12,5 +12,4 @@ out two tabs with no server and a file sent by email. Locking a shape while it i
 offline.
 
 **Cost.** Correctness is ours to prove. Property tests do most of that work, and the engine was
-broken on purpose in several places to check that they notice. It also takes twice as long as
-Yjs to open a board ([measured](../performance.md)).
+broken on purpose in several places to check that they notice.

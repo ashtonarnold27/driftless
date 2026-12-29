@@ -1,4 +1,11 @@
-import { type Doc, decodeDelta, encodeDelta, type Stamp } from '../src/index.ts';
+import {
+  type Doc,
+  decodeDelta,
+  encodeDelta,
+  type Stamp,
+  type TextSequence,
+  VersionVector,
+} from '../src/index.ts';
 
 /** The whole state, tombstones included, in an order that does not depend on arrival. */
 export function fingerprint(doc: Doc): unknown {
@@ -11,9 +18,31 @@ export function fingerprint(doc: Doc): unknown {
     texts: [...texts].sort(byKey).map(([key, text]) => ({
       key,
       text: text.toString(),
-      nodes: [...text.preorder()].map((n) => [stamp(n.stamp), n.char, n.side, stamp(n.removed)]),
+      letters: lettersOf(text),
     })),
   }));
+}
+
+/** Every character ever typed, one by one, so that how they are grouped makes no difference. */
+export function lettersOf(text: TextSequence): string[] {
+  const { inserts, removes } = text.changesSince(new VersionVector());
+  const letters = new Map<string, string>();
+  for (const { stamp, parent, side, length, text: chars } of inserts) {
+    const list = chars === null ? null : [...chars];
+    for (let i = 0; i < length; i++) {
+      const before = i === 0 ? parent : { ...stamp, clock: stamp.clock + i - 1 };
+      const on = before ? `${before.clock}.${before.replica}` : 'root';
+      const key = `${stamp.clock + i}.${stamp.replica}`;
+      letters.set(key, `${list?.[i] ?? 'deleted'} ${i === 0 ? side : 'right'} of ${on}`);
+    }
+  }
+  for (const { target, stamp, length } of removes) {
+    for (let i = 0; i < length; i++) {
+      const key = `${target.clock + i}.${target.replica}`;
+      letters.set(key, `${letters.get(key)} by ${stamp.clock + i}.${stamp.replica}`);
+    }
+  }
+  return [...letters].map(([key, what]) => `${key}: ${what}`).sort();
 }
 
 /** Copies what `to` is missing, through the byte format, as the network would. */

@@ -61,7 +61,7 @@ afterEach(async () => {
   for (const client of clients) client.terminate();
   clients = [];
   await relay.close();
-  await rm(folder, { recursive: true });
+  await rm(folder, { recursive: true, force: true });
 });
 
 describe('relay', () => {

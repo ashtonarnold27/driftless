@@ -82,7 +82,16 @@ describe('deltas', () => {
         {
           id: 'y',
           registers: [],
-          texts: [{ key: 'text', inserts: text?.inserts.slice(2) ?? [], removes: [] }],
+          texts: [
+            {
+              key: 'text',
+              inserts: (text?.inserts ?? []).map((run) => ({
+                ...run,
+                parent: { clock: 1, replica: 5 },
+              })),
+              removes: [],
+            },
+          ],
         },
       ],
     };

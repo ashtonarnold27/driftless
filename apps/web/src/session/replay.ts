@@ -75,7 +75,9 @@ function amountOf({ entities }: Delta): number {
   let amount = 0;
   for (const { registers, texts } of entities) {
     amount += registers.length;
-    for (const { inserts, removes } of texts) amount += inserts.length + removes.length;
+    for (const { inserts, removes } of texts) {
+      for (const { length } of [...inserts, ...removes]) amount += length;
+    }
   }
   return amount;
 }

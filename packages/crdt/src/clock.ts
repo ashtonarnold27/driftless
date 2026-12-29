@@ -88,29 +88,43 @@ export class VersionVector {
   }
 }
 
-/**
- * A map from stamps to values. Two levels of numbers are several times faster than one level of
- * strings, and opening a board looks up every character that was ever typed on it.
- */
-export class StampMap<T> {
-  readonly #replicas = new Map<ReplicaId, Map<number, T>>();
-  #size = 0;
+/** A set of stamps, given as stretches of one replica's counters. */
+export class StampRanges {
+  /** For each replica, stretches that do not touch, in order: first counter, last counter. */
+  readonly #ranges = new Map<ReplicaId, [number, number][]>();
 
-  get size(): number {
-    return this.#size;
+  has({ clock, replica }: Stamp): boolean {
+    const ranges = this.#ranges.get(replica) ?? [];
+    const [first, last] = ranges[countUpTo(ranges, clock) - 1] ?? [1, 0];
+    return first <= clock && clock <= last;
   }
 
-  get({ replica, clock }: Stamp): T | undefined {
-    return this.#replicas.get(replica)?.get(clock);
-  }
-
-  set({ replica, clock }: Stamp, value: T): void {
-    let clocks = this.#replicas.get(replica);
-    if (!clocks) {
-      clocks = new Map();
-      this.#replicas.set(replica, clocks);
+  add({ clock, replica }: Stamp, length: number): void {
+    let ranges = this.#ranges.get(replica);
+    if (!ranges) {
+      ranges = [];
+      this.#ranges.set(replica, ranges);
     }
-    if (!clocks.has(clock)) this.#size++;
-    clocks.set(clock, value);
+    let [first, last] = [clock, clock + length - 1];
+    let from = countUpTo(ranges, first);
+    const before = ranges[from - 1];
+    if (before && before[1] >= first - 1) from--;
+    let to = from;
+    for (let next = ranges[to]; next && next[0] <= last + 1; next = ranges[++to]) {
+      first = Math.min(first, next[0]);
+      last = Math.max(last, next[1]);
+    }
+    ranges.splice(from, to - from, [first, last]);
   }
+}
+
+/** How many stretches begin at or before a counter. */
+function countUpTo(ranges: readonly [number, number][], clock: number): number {
+  let [low, high] = [0, ranges.length];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((ranges[middle] as [number, number])[0] <= clock) low = middle + 1;
+    else high = middle;
+  }
+  return low;
 }

@@ -2,7 +2,6 @@ import {
   type BoxShape,
   diffText,
   type Editor,
-  type Letter,
   LINE_HEIGHT,
   lineCount,
   THEMES,
@@ -11,7 +10,7 @@ import {
   textColor,
   textSize,
 } from '@driftless/board';
-import type { Anchor } from '@driftless/crdt';
+import type { Anchor, Letter } from '@driftless/crdt';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { BOARD_FONT, measureText } from './measure.ts';
 

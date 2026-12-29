@@ -25,7 +25,6 @@ export {
   type Alignment,
   Editor,
   frameOf,
-  type Letter,
   type PointerInput,
   type Style,
   TOOLS,
