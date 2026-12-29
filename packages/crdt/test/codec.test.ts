@@ -1,6 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { Doc, decodeDelta, encodeDelta, type Value, VersionVector } from '../src/index.ts';
+import { fingerprint, send } from './helpers.ts';
 
 const { value } = fc.letrec<{ value: Value }>((tie) => ({
   value: fc.oneof(
@@ -68,5 +69,48 @@ describe('byte format', async () => {
       ),
       { numRuns: 5000 },
     );
+  });
+
+  it('stays whole when damage goes unnoticed', async () => {
+    // Two people in one text, so that there are branches, deletions and more than one table entry.
+    const [a, b] = [new Doc(11), new Doc(12)];
+    a.insertText('e', 't', 0, 'one two three');
+    send(a, b);
+    a.insertText('e', 't', 3, ' and');
+    b.insertText('e', 't', 3, ' or so');
+    b.removeText('e', 't', 0, 5);
+    b.set('e', 'color', 'red');
+    const before = a.vector;
+    const base = encodeDelta(a.deltaSince(new VersionVector()));
+    send(b, a);
+    a.removeText('e', 't', 2, 6);
+    const good = encodeDelta(a.deltaSince(before));
+    let accepted = 0;
+    await fc.assert(
+      fc.property(
+        fc.array(fc.tuple(fc.nat(good.length - 1), fc.nat(255)), { minLength: 1, maxLength: 3 }),
+        (flips) => {
+          const bytes = good.slice();
+          for (const [at, byte] of flips) bytes[at] = byte;
+          const doc = new Doc(5);
+          doc.merge(decodeDelta(base));
+          const untouched = fingerprint(doc);
+          try {
+            if (doc.merge(decodeDelta(bytes)) === 'applied') accepted++;
+          } catch {
+            expect(fingerprint(doc)).toEqual(untouched);
+          }
+          // Whatever it holds now, it can pass on, and somebody else then holds the same.
+          const other = new Doc(6);
+          send(doc, other);
+          expect(fingerprint(other)).toEqual(fingerprint(doc));
+          doc.insertText('e', 't', doc.text('e', 't')?.length ?? 0, '!');
+          send(doc, other);
+          expect(fingerprint(other)).toEqual(fingerprint(doc));
+        },
+      ),
+      { numRuns: Number(process.env.RUNS ?? 3000) },
+    );
+    expect(accepted).toBeGreaterThan(100);
   });
 });

@@ -215,6 +215,8 @@ export class Doc {
     }
     const check = ({ clock, replica }: Stamp, length = 1) => {
       if (length < 1) throw new Error('Delta holds an empty run');
+      // Counting starts at one. Everyone seems to have seen a zero, so it would never be passed on.
+      if (clock < 1) throw new Error('Delta holds a write without a number');
       if (!delta.to.includes({ clock: clock + length - 1, replica })) {
         throw new Error('Delta holds a write outside its own range');
       }
