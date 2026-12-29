@@ -19,6 +19,7 @@
     "test": "vitest run",
     "test:browser": "playwright test",
     "measure": "node scripts/measure.ts",
+    "load": "node scripts/load.ts",
     "compare": "node scripts/compare.ts"
   },
   "devDependencies": {

@@ -93,6 +93,7 @@ npm run test:browser -- --project=chromium   # going offline and merging, for re
 npm run typecheck && npm run lint
 npm run measure          # speed and message sizes
 npm run compare          # the same work, next to Yjs
+npm run load             # a relay full of people
 ```
 
 ## What it does not do

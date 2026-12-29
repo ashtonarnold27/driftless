@@ -14,5 +14,5 @@ merge.
 **Alternatives.** RGA is simpler and interleaves when text is typed backwards. One register for the
 whole text would throw away one person's sentence.
 
-**Cost.** One object for each character ever typed, which is the reason for the slower column in
-[the comparison](../performance.md). Runs of typing are joined together when stored or sent.
+**Cost.** One object for each character ever typed, which is why boards open more slowly than
+with [Yjs](../performance.md). Runs of typing are joined together when stored or sent.

@@ -32,21 +32,38 @@ shows what a much smaller engine gives up.
 |                                        | Driftless |      Yjs |
 | -------------------------------------- | --------: | -------: |
 | 5,000 labelled shapes: size            |  552.6 KB | 940.6 KB |
-| 5,000 labelled shapes: open            |   76.0 ms |  37.6 ms |
+| 5,000 labelled shapes: open            |   75.3 ms |  31.7 ms |
 | Growth after 10,000 moves              |       3 B |     37 B |
-| 500 characters typed in places: time   |    4.2 ms |   2.6 ms |
+| 500 characters typed in places: time   |    0.6 ms |   2.4 ms |
 | 500 characters typed in places: size   |    0.9 KB |   1.2 KB |
-| 5,000 characters typed in places: time |  280.9 ms |  16.1 ms |
+| 5,000 characters typed in places: time |   14.7 ms |  16.2 ms |
 | 5,000 characters typed in places: size |    8.8 KB |  12.4 KB |
 
 - **Smaller**, because the format is made for this shape of data: field names are written once, and
   coordinates are hundredths.
 - **Slower to open**, by about two times. Every character is an object here. Yjs keeps a run of typing
   as one item.
-- **Much slower in long text.** Finding an offset walks the whole text, so each keystroke costs time in
-  proportion to its length: about 0.06 ms in a text of 5,000 characters. For notes on a whiteboard that
-  cannot be felt. For a word processor it would be the wrong engine, and the fix would be to store runs
-  in a balanced tree.
+- **Level at typing, up to a point.** Finding an offset still walks the text, so a keystroke costs time
+  in proportion to its length. At 5,000 characters that is about 3 µs and cannot be felt. A word
+  processor would want a balanced tree of runs.
+
+## The relay
+
+Everyone moves a cursor 25 times a second, and one person on each board is dragging a shape. The times
+are from one person's change to another person's copy, over the loopback network, and include the 33 ms
+and 15 ms for which the browser and the relay collect changes into one message. `npm run load` does
+this.
+
+| Boards | People on each | Half arrive within | 99% arrive within | Relay is busy |
+| -----: | -------------: | -----------------: | ----------------: | ------------: |
+|     10 |              5 |              48 ms |             50 ms |            9% |
+|     50 |              5 |              48 ms |             51 ms |           28% |
+|    100 |              5 |              49 ms |             55 ms |           59% |
+|      1 |             25 |              48 ms |             50 ms |           10% |
+|      1 |             50 |              49 ms |             53 ms |           34% |
+
+So one small process carries 500 active people. Work on a single board grows with the square of the
+people on it, because everyone's cursor goes to everyone else.
 
 ## Drawing
 
@@ -59,6 +76,10 @@ Time from one frame to the next while dragging a shape. On a 60 Hz screen, 16.7 
 
 ## What made the difference
 
+- **Typing 5,000 scattered characters went from 281 ms to 15 ms.** Every insertion used to throw away
+  the order of the letters and read it from the tree again. But a character that is its parent's only
+  child stands right beside it, so it can be put straight in its place. A property test compares the
+  result with a copy that reads the whole tree afresh.
 - **Merging a board of 10,000 shapes went from 504 ms to about 180 ms** by indexing characters by two
   levels of numbers, not by a string made from both. Making the strings was most of the work.
 - **Repainting only the area that changed** halved the frame time on crowded boards. A browser test
