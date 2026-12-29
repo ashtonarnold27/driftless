@@ -32,7 +32,7 @@ export class Scene {
   readonly #index = new SpatialIndex();
   /** For each shape, the arrows that stick to it. */
   readonly #arrows = new Map<string, Set<string>>();
-  readonly #listeners = new Set<(changed: ReadonlySet<string>) => void>();
+  readonly #listeners = new Set<(changed: ReadonlySet<string>, area: Box | null) => void>();
   readonly #stop: () => void;
   #measure: Measure;
   #ordered: Placed[] | null = null;
@@ -50,7 +50,8 @@ export class Scene {
     return this.#placed.size;
   }
 
-  onChange(listener: (changed: ReadonlySet<string>) => void): () => void {
+  /** `area` covers everything that looks different: where shapes were, and where they are now. */
+  onChange(listener: (changed: ReadonlySet<string>, area: Box | null) => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
   }
@@ -142,6 +143,8 @@ export class Scene {
 
   #update(ids: ReadonlySet<string>): void {
     const changed = new Set(ids);
+    for (const id of ids) for (const arrow of this.arrowsAt(id)) changed.add(arrow);
+    const before = this.bounds(changed);
     for (const id of ids) this.#refresh(id);
     for (const id of ids) {
       // Refreshing an arrow takes it out of this set and puts it back, so walk over a copy.
@@ -150,7 +153,8 @@ export class Scene {
         changed.add(arrow);
       }
     }
-    for (const listener of this.#listeners) listener(changed);
+    const area = union([before, this.bounds(changed)].filter((box) => box !== null));
+    for (const listener of this.#listeners) listener(changed, area);
   }
 
   #refresh(id: string): void {
@@ -220,7 +224,8 @@ function drawnBox(shape: Placed): Box {
     return expand(box ?? boxFromPoints(shape.from, shape.to), line * 3 + 6);
   }
   const { x, y, w, h, kind } = shape;
-  return expand({ x, y, w, h }, kind === 'text' ? 0 : line);
+  // Some letters lean a little way out of their line.
+  return expand({ x, y, w, h }, kind === 'text' ? shape.font * 0.15 : line);
 }
 
 function hitShape(shape: Placed, point: Point, tolerance: number): 'solid' | 'hollow' | null {

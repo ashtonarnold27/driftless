@@ -95,3 +95,56 @@ test('writes where somebody double-clicks, and leaves no trace of text never wri
   await click(page, [900, 650]);
   expect(await readBoard(page)).toHaveLength(1);
 });
+
+test('looks the same after partial repaints as after drawing everything again', async ({
+  page,
+}) => {
+  await page.goto('/#/example');
+  await expect(page.getByLabel('Board name')).toHaveValue('A weekend in the Driftless');
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(300);
+  await page.mouse.move(700, 400);
+  for (const [dx, dy] of [
+    [33, 0],
+    [-71, 48],
+    [13, -90],
+  ] as const) {
+    await page.mouse.wheel(dx, dy);
+    await page.waitForTimeout(50);
+  }
+  await useTool(page, 'Rectangle');
+  await drag(page, [200, 450], [320, 560]);
+  await drag(page, [260, 500], [560, 330]);
+  await page.keyboard.press('Escape');
+  // Compared inside the page, because a million pixels are slow to bring out of it.
+  const keep = () =>
+    page.evaluate(async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const canvas = document.querySelector('.stage canvas') as HTMLCanvasElement;
+      const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+      const store = window as unknown as { kept?: Uint8ClampedArray };
+      const before = store.kept;
+      store.kept = data;
+      let different = 0;
+      for (let i = 0; before && i < data.length; i += 4) {
+        if (Math.abs((data[i] ?? 0) - (before[i] ?? 0)) > 24) different++;
+      }
+      return different;
+    });
+  await keep();
+  await page.evaluate(() => {
+    const store = window as unknown as { kept?: unknown; partial?: unknown };
+    store.partial = store.kept;
+  });
+  // A change of theme and back draws the whole board from nothing.
+  await page.getByRole('button', { name: /day and night/ }).click();
+  expect(await keep()).toBeGreaterThan(100_000);
+  await page.getByRole('button', { name: /day and night/ }).click();
+  await page.evaluate(() => {
+    const store = window as unknown as { kept?: unknown; partial?: unknown };
+    store.kept = store.partial;
+  });
+  const different = await keep();
+  expect(different).toBeLessThan(20);
+});

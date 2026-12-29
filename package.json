@@ -17,7 +17,8 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "vitest run",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "measure": "node scripts/measure.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

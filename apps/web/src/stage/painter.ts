@@ -7,7 +7,7 @@ import {
   type Placed,
   type Scene,
   type Size,
-  visibleArea,
+  union,
 } from '@driftless/board';
 import { BOARD_FONT, measureText } from './measure.ts';
 
@@ -30,35 +30,112 @@ export interface Frame {
 const SMALLEST_TEXT = 3.5;
 const GRID = 24;
 
-/** Draws the shapes. Each shape's paths are built once and kept until that shape changes. */
+/** A rectangle of the canvas, in whole device pixels. */
+interface Patch {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/**
+ * Draws the shapes, and as few of them as it can.
+ *
+ * Panning slides the picture that is already there and draws only the strips that come into view.
+ * Editing redraws only the area that looks different. What has to be drawn comes from paths that are
+ * built once and kept until their shape changes.
+ */
 export class Painter {
+  readonly #canvas: HTMLCanvasElement;
   readonly #context: CanvasRenderingContext2D;
   #prepared = new WeakMap<Placed, Prepared>();
+  /** What is on the canvas now, or null if that can no longer be relied on. */
+  #shown: { key: string; left: number; top: number } | null = null;
+  #changed: Box | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
+    this.#canvas = canvas;
     this.#context = canvas.getContext('2d', { alpha: false }) as CanvasRenderingContext2D;
   }
 
-  /** Forgets everything drawn so far. Needed when the font changes. */
+  /** Forgets everything drawn so far. Needed when the font or the size of the canvas changes. */
   reset(): void {
     this.#prepared = new WeakMap();
+    this.#shown = null;
   }
 
-  paint(scene: Scene, frame: Frame, pixelRatio: number): number {
-    const { camera, view, theme } = frame;
-    const context = this.#context;
-    const scale = camera.zoom * pixelRatio;
-    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    context.fillStyle = theme.paper;
-    context.fillRect(0, 0, view.w, view.h);
-    if (frame.showGrid) paintGrid(context, frame);
+  /** Notes a part of the board that looks different since the last frame. */
+  invalidate(area: Box | null): void {
+    if (area) this.#changed = this.#changed ? union([this.#changed, area]) : area;
+  }
 
-    context.setTransform(scale, 0, 0, scale, -camera.x * scale, -camera.y * scale);
+  paint(scene: Scene, frame: Frame, pixelRatio: number): void {
+    const { camera, theme, showGrid, editing } = frame;
+    const scale = camera.zoom * pixelRatio;
+    // The board always starts on a whole pixel, so that a pan can move the old picture exactly.
+    const [left, top] = [Math.round(camera.x * scale), Math.round(camera.y * scale)];
+    const key = [scale, theme.paper, showGrid, editing].join();
+    const { width, height } = this.#canvas;
+    const whole = { x: 0, y: 0, w: width, h: height };
+    let patches: Patch[] = [whole];
+    const shown = this.#shown;
+    if (shown?.key === key) {
+      const [dx, dy] = [shown.left - left, shown.top - top];
+      if (Math.abs(dx) < width && Math.abs(dy) < height) {
+        patches = this.#slide(dx, dy);
+        if (this.#changed) patches.push(toPatch(this.#changed, scale, left, top, whole));
+      }
+    }
+    for (const patch of patches) {
+      if (patch.w > 0 && patch.h > 0) this.#paintPatch(patch, scene, frame, pixelRatio, left, top);
+    }
+    this.#shown = { key, left, top };
+    this.#changed = null;
+  }
+
+  /** Moves the picture, and returns the strips along two sides that this uncovers. */
+  #slide(dx: number, dy: number): Patch[] {
+    if (dx === 0 && dy === 0) return [];
+    const { width: w, height: h } = this.#canvas;
+    this.#context.setTransform(1, 0, 0, 1, 0, 0);
+    this.#context.drawImage(this.#canvas, dx, dy);
+    return [
+      { x: dx > 0 ? 0 : w + dx, y: 0, w: Math.abs(dx), h },
+      { x: 0, y: dy > 0 ? 0 : h + dy, w, h: Math.abs(dy) },
+    ];
+  }
+
+  #paintPatch(
+    patch: Patch,
+    scene: Scene,
+    frame: Frame,
+    pixelRatio: number,
+    left: number,
+    top: number,
+  ): void {
+    const context = this.#context;
+    const scale = frame.camera.zoom * pixelRatio;
+    context.save();
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.beginPath();
+    context.rect(patch.x, patch.y, patch.w, patch.h);
+    context.clip();
+    context.fillStyle = frame.theme.paper;
+    context.fillRect(patch.x, patch.y, patch.w, patch.h);
+    if (frame.showGrid) paintGrid(context, frame, patch, pixelRatio, left, top);
+    context.setTransform(scale, 0, 0, scale, -left, -top);
     context.lineCap = 'round';
     context.lineJoin = 'round';
-    const visible = scene.within(visibleArea(camera, view));
-    for (const shape of visible) this.#paintShape(shape, frame, shape.id !== frame.editing);
-    return visible.length;
+    const area = {
+      x: (patch.x + left) / scale,
+      y: (patch.y + top) / scale,
+      w: patch.w / scale,
+      h: patch.h / scale,
+    };
+    for (const shape of scene.within(area)) {
+      this.#paintShape(shape, frame, shape.id !== frame.editing);
+    }
+    context.restore();
   }
 
   #paintShape(shape: Placed, { theme, camera }: Frame, withText: boolean): void {
@@ -106,14 +183,41 @@ export class Painter {
   }
 }
 
-function paintGrid(context: CanvasRenderingContext2D, { camera, view, theme }: Frame): void {
-  let step = GRID * camera.zoom;
-  while (step < 18) step *= 4;
-  const size = Math.min(Math.max(camera.zoom * 1.6, 1.2), 2.5);
-  const phase = (at: number) => (((-at * camera.zoom) % step) + step) % step;
+/** The pixels that an area of the board covers, with room for the soft edges of its lines. */
+function toPatch(
+  { x, y, w, h }: Box,
+  scale: number,
+  left: number,
+  top: number,
+  limit: Patch,
+): Patch {
+  const margin = 2;
+  const x0 = Math.max(Math.floor(x * scale - left) - margin, 0);
+  const y0 = Math.max(Math.floor(y * scale - top) - margin, 0);
+  const x1 = Math.min(Math.ceil((x + w) * scale - left) + margin, limit.w);
+  const y1 = Math.min(Math.ceil((y + h) * scale - top) + margin, limit.h);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+function paintGrid(
+  context: CanvasRenderingContext2D,
+  { camera, theme }: Frame,
+  patch: Patch,
+  pixelRatio: number,
+  left: number,
+  top: number,
+): void {
+  let step = GRID * camera.zoom * pixelRatio;
+  while (step < 18 * pixelRatio) step *= 4;
+  const size = Math.min(Math.max(camera.zoom * 1.6, 1.2), 2.5) * pixelRatio;
+  // One dot further back than the patch, since a dot can straddle its edge.
+  const first = (start: number, origin: number) =>
+    (Math.ceil((start + origin) / step) - 1) * step - origin;
   context.fillStyle = theme.grid;
-  for (let y = phase(camera.y); y < view.h; y += step) {
-    for (let x = phase(camera.x); x < view.w; x += step) context.fillRect(x, y, size, size);
+  for (let y = first(patch.y, top); y < patch.y + patch.h; y += step) {
+    for (let x = first(patch.x, left); x < patch.x + patch.w; x += step) {
+      context.fillRect(x, y, size, size);
+    }
   }
 }
 

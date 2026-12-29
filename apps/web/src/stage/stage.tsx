@@ -101,6 +101,7 @@ export function Stage(props: StageProps) {
         canvas.width = Math.round(width * ratio);
         canvas.height = Math.round(height * ratio);
       }
+      painter.reset();
       isStale = true;
       editor.resize({ w: width, h: height });
       if (!isReady) latest.current.onReady?.();
@@ -117,7 +118,8 @@ export function Stage(props: StageProps) {
     controls.current = pointer;
     pointer.updateCursor();
     const stops = [
-      editor.scene.onChange(() => {
+      editor.scene.onChange((_, area) => {
+        painter.invalidate(area);
         isStale = true;
         schedule();
       }),

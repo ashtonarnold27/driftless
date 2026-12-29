@@ -1,4 +1,4 @@
-import { compareStamps, type Stamp, sameStamp, stampKey } from './clock.ts';
+import { compareStamps, type Stamp, StampMap, sameStamp } from './clock.ts';
 
 /**
  * Text that several people can type into at once.
@@ -49,7 +49,7 @@ function insertSorted(siblings: CharNode[], node: CharNode): void {
 
 export class TextSequence {
   readonly #root = createNode({ clock: 0, replica: 0 }, null, null, 'right');
-  readonly #nodes = new Map<string, CharNode>();
+  readonly #nodes = new StampMap<CharNode>();
   /** The tree read left to right, rebuilt on demand after a change. */
   #order: CharNode[] | null = [];
   #string: string | null = '';
@@ -67,7 +67,7 @@ export class TextSequence {
   }
 
   node(stamp: Stamp): CharNode | undefined {
-    return this.#nodes.get(stampKey(stamp));
+    return this.#nodes.get(stamp);
   }
 
   /** Inserts at an offset in UTF-16 units, the unit that text fields count in. */
@@ -161,7 +161,7 @@ export class TextSequence {
   #attach(node: CharNode): void {
     const parent = node.parent as CharNode;
     insertSorted(node.side === 'left' ? parent.left : parent.right, node);
-    this.#nodes.set(stampKey(node.stamp), node);
+    this.#nodes.set(node.stamp, node);
     this.#order = null;
     this.#string = null;
   }
