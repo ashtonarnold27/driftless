@@ -71,7 +71,13 @@ export class Overlay {
       const { start, control, end } = arrow.route;
       this.#knob(editor.toScreen(start), accent, paper);
       this.#knob(editor.toScreen(end), accent, paper);
-      this.#knob(editor.toScreen(curveAt(start, control, end, 0.5)), paper, accent);
+      if (arrow.text) {
+        const { x, y, w, h } = toScreenBox(editor, arrow.label, 4);
+        context.lineWidth = 1.25;
+        context.beginPath();
+        context.roundRect(x, y, w, h, 5);
+        context.stroke();
+      } else this.#knob(editor.toScreen(curveAt(start, control, end, 0.5)), paper, accent);
       return;
     }
     context.lineWidth = 1.25;

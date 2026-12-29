@@ -64,11 +64,21 @@ export interface ArrowShape extends Common {
   readonly to: ArrowEnd;
   /** How far the middle is pushed to the side, as a share of the arrow's length. */
   readonly bend: number;
+  /** Words that sit on the middle of the line, and go where it goes. */
+  readonly text: string;
+  readonly font: number;
 }
 
-/** Whether words can be written in it. */
+/** Whether it is a frame with room for words. An arrow can have words too, but holds them itself. */
 export function isBox(shape: { readonly kind: ShapeKind }): shape is BoxShape {
   return BOX_KINDS.some((kind) => kind === shape.kind);
+}
+
+/** Whether words can be written on it. */
+export function isWritable<T extends { readonly kind: ShapeKind }>(
+  shape: T,
+): shape is Extract<T, { readonly kind: BoxKind | 'arrow' }> {
+  return isBox(shape) || shape.kind === 'arrow';
 }
 
 export type Shape = BoxShape | ImageShape | InkShape | ArrowShape;
@@ -90,10 +100,15 @@ export function readShape(entity: Entity): Shape | null {
     color: oneOf(COLORS, field('color'), 'black'),
     weight: oneOf(['thin', 'medium', 'thick'], field('weight'), 'medium'),
   };
+  const written = {
+    font: clamp(number(field('font'), FONT_SIZES.medium), 4, 1000),
+    text: entity.texts.get('text')?.toString() ?? '',
+  };
   if (kind === 'ink') return readInk(common, field);
   if (kind === 'arrow') {
     return {
       ...common,
+      ...written,
       kind,
       from: readEnd(field('from')),
       to: readEnd(field('to')),
@@ -110,12 +125,11 @@ export function readShape(entity: Entity): Shape | null {
   const wrap = field('wrap');
   return {
     ...common,
+    ...written,
     ...readBox(field),
     kind: boxKind,
     fill: oneOf(FILLS, field('fill'), 'none'),
-    font: clamp(number(field('font'), FONT_SIZES.medium), 4, 1000),
     wrap: typeof wrap === 'number' && wrap > 0 ? wrap : null,
-    text: entity.texts.get('text')?.toString() ?? '',
   };
 }
 

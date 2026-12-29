@@ -1,4 +1,5 @@
-import type { Connection, Room } from '@driftless/sync';
+import { deriveKeys, SealedConnection } from '@driftless/seal';
+import type { Room } from '@driftless/sync';
 
 export type RelayState = 'connecting' | 'online' | 'offline';
 
@@ -13,17 +14,21 @@ const SETTLED = 10_000;
  */
 export class RelayLink {
   readonly #url: string;
+  readonly #key: Uint8Array;
   readonly #room: Room;
   readonly #onChange: (state: RelayState) => void;
   #socket: WebSocket | null = null;
-  #connection: Connection | null = null;
+  #connection: SealedConnection | null = null;
   #retry: ReturnType<typeof setTimeout> | null = null;
   #delay = FIRST_RETRY;
   #closed = false;
   #state: RelayState = 'connecting';
 
-  constructor(url: string, room: Room, onChange: (state: RelayState) => void) {
-    this.#url = url;
+  /** `board` never leaves this browser. The relay is told a name made from it, and gets no key. */
+  constructor(relay: string, board: string, room: Room, onChange: (state: RelayState) => void) {
+    const { address, key } = deriveKeys(board);
+    this.#url = `${relay}/sync/${address}`;
+    this.#key = key;
     this.#room = room;
     this.#onChange = onChange;
     window.addEventListener('online', this.#wake);
@@ -64,9 +69,10 @@ export class RelayLink {
       settled = setTimeout(() => {
         this.#delay = FIRST_RETRY;
       }, SETTLED);
-      this.#connection = this.#room.connect((bytes) => {
+      const connection = new SealedConnection(this.#room, this.#key, (bytes) => {
         if (socket.readyState === WebSocket.OPEN) socket.send(bytes);
       });
+      this.#connection = this.#room.add(connection);
       this.#set('online');
     };
     socket.onmessage = ({ data }) => {
@@ -111,8 +117,4 @@ export function defaultRelay(): string | null {
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.hash = '';
   return url.href.replace(/\/$/, '');
-}
-
-export function relayUrl(relay: string, board: string): string {
-  return `${relay}/sync/${board}`;
 }

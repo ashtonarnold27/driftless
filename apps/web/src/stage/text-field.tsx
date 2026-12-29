@@ -1,8 +1,7 @@
 import {
-  type BoxShape,
   diffText,
   type Editor,
-  type Letter,
+  LABEL_WIDTH,
   LINE_HEIGHT,
   lineCount,
   THEMES,
@@ -10,8 +9,9 @@ import {
   textArea,
   textColor,
   textSize,
+  type Written,
 } from '@driftless/board';
-import type { Anchor } from '@driftless/crdt';
+import type { Anchor, Letter } from '@driftless/crdt';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { BOARD_FONT, measureText } from './measure.ts';
 
@@ -28,7 +28,7 @@ export function TextField({ editor, theme }: { editor: Editor; theme: ThemeName 
   const composing = useRef<{ text: string; letters: Letter[] } | null>(null);
   const selection = useRef<{ start: Anchor; end: Anchor }>({ start: null, end: null });
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const shape = editor.scene.get(id) as BoxShape | undefined;
+  const shape = editor.scene.get(id) as Written | undefined;
   const text = editor.doc.text(id, 'text')?.toString() ?? '';
 
   const remember = () => {
@@ -90,12 +90,26 @@ export function TextField({ editor, theme }: { editor: Editor; theme: ThemeName 
     node.focus({ preventScroll: true });
     node.setSelectionRange(node.value.length, node.value.length);
     remember();
-    return () => clearTimeout(pause.current);
+    const stage = node.closest<HTMLElement>('.stage');
+    return () => {
+      clearTimeout(pause.current);
+      // The field is gone, and with it the place on the page that the keyboard was at.
+      const home: FocusOptions & { focusVisible?: boolean } = {
+        preventScroll: true,
+        focusVisible: false,
+      };
+      if (document.activeElement === document.body) stage?.focus(home);
+    };
   }, [id]);
 
   if (!shape) return null;
   const { zoom } = editor.camera;
-  const area = textArea(shape);
+  const area = { ...textArea(shape) };
+  if (shape.kind === 'arrow') {
+    // As wide as a line of it may get, so that lines end in the same places as when it is drawn.
+    area.x -= (LABEL_WIDTH - area.w) / 2;
+    area.w = LABEL_WIDTH;
+  }
   const { x, y } = editor.toScreen(area);
   const size = textSize(shape, measureText);
   const isPlain = shape.kind === 'text';

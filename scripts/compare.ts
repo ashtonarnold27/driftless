@@ -90,7 +90,7 @@ function type(length: number, insert: (at: number, char: string) => void): void 
     insert(caret++, 'abcdefghij '[i % 11] as string);
   }
 }
-for (const length of [500, 5000]) {
+for (const length of [500, 5000, 100_000]) {
   const typeOurs = () => {
     const doc = new Doc();
     type(length, (at, char) => doc.insertText('n', 'text', at, char));

@@ -1,6 +1,6 @@
 # The byte format
 
-One format is used on the network, in IndexedDB, on the relay's disk and in `.driftless` files. The
+One format is used on the network, in IndexedDB and in `.driftless` files. The
 code is [`codec.ts`](../packages/crdt/src/codec.ts) and [`bytes.ts`](../packages/crdt/src/bytes.ts).
 
 ## Basics
@@ -18,7 +18,7 @@ code is [`codec.ts`](../packages/crdt/src/codec.ts) and [`bytes.ts`](../packages
 
 | Field                            | Type                                              |
 | -------------------------------- | ------------------------------------------------- |
-| Format version, currently 1      | byte                                              |
+| Format version, currently 2      | byte                                              |
 | What the delta builds on         | `vector`                                          |
 | Every replica mentioned below    | list of `uint`                                    |
 | Every field name mentioned below | list of `string`                                  |
@@ -32,7 +32,8 @@ six or more.
 - A **stamp** is a replica index and a `uint` counter.
 - A **register** is a name index, a stamp and a value.
 - A **text** is a name index, a list of runs, and a list of deletions. A deletion is the stamp of the
-  character and the stamp of the deletion.
+  first character, the stamp of its deletion, and a `uint` for how many follow both without a gap. Version 1
+  had no number there and listed every character. It can still be read.
 
 ### Runs
 
@@ -66,6 +67,29 @@ One byte for the type, then:
 | 2, delta    | A delta                                                                      |
 | 3, presence | `uint` replica, `uint` clock, a JSON `string`                                |
 | 4, part     | `uint` message number, `uint` index, `uint` count, then a piece of a message |
+
+## Messages to and from a relay
+
+One byte for the type, then:
+
+| Type         | Contents                                                                             |
+| ------------ | ------------------------------------------------------------------------------------ |
+| 1, have      | `vector`                                                                             |
+| 2, write     | What it builds on as a `vector`, the entries that it moves as a `vector`, then a box |
+| 3, signal    | `uint` number of the member it came from, then a box                                 |
+| 4, part      | As above                                                                             |
+| 5, joined    | Nothing. Somebody has come in and does not know who is here                          |
+| 6, left      | `uint` number of the member                                                          |
+| 7, summarize | Nothing. A request for a write that builds on nothing                                |
+
+A **box** is a random nonce of 24 bytes, then the content encrypted with XChaCha20-Poly1305, then a tag of 16
+bytes. In a write the content is a delta, and the two vectors are authenticated along with it. In a signal it
+is a presence message.
+
+From the board's id, HKDF-SHA256 derives the 16 bytes that name the board to the relay (with the info
+string `driftless relay address 1`) and the 32-byte key (`driftless board key 1`).
+
+The relay's file for a board is its writes one after another, each with its length in front as 32 bits.
 
 ## Files
 

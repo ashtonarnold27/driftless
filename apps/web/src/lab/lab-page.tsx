@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Outline } from '../stage/narrator.tsx';
 import { Stage } from '../stage/stage.tsx';
 import { Icon, Logo } from '../ui/icons.tsx';
 import { toggleTheme, useTheme } from '../ui/theme.ts';
@@ -124,37 +125,39 @@ export function LabPage() {
         </button>
       </nav>
 
-      <div className="bench">
-        <ToolRail editor={copy.editor} />
-        <CopyPanel
-          copy={lab.left}
-          lab={lab}
-          isActive={side === 'left'}
-          onEnter={() => setSide('left')}
-        />
-        <Wire
-          lab={lab}
-          latency={latency}
-          isUrgent={phase === 'apart' && !lab.isOnline}
-          onLatency={(value) => {
-            setLatency(value);
-            lab.wire.conditions.latency = value;
-          }}
-        />
-        <CopyPanel
-          copy={lab.right}
-          lab={lab}
-          isActive={side === 'right'}
-          onEnter={() => setSide('right')}
-        />
-      </div>
-
-      <section className="lab-notes">
+      <main className="through">
         <div className="lab-story" aria-live="polite">
           <Story phase={phase} experiment={experiment} isOnline={lab.isOnline} isSame={isSame} />
         </div>
-        <Inspector lab={lab} id={selected ?? watched} />
-      </section>
+        <div className="bench">
+          <ToolRail editor={copy.editor} />
+          <CopyPanel
+            copy={lab.left}
+            lab={lab}
+            isActive={side === 'left'}
+            onEnter={() => setSide('left')}
+          />
+          <Wire
+            lab={lab}
+            latency={latency}
+            isUrgent={phase === 'apart' && !lab.isOnline}
+            onLatency={(value) => {
+              setLatency(value);
+              lab.wire.conditions.latency = value;
+            }}
+          />
+          <CopyPanel
+            copy={lab.right}
+            lab={lab}
+            isActive={side === 'right'}
+            onEnter={() => setSide('right')}
+          />
+        </div>
+
+        <section className="lab-notes">
+          <Inspector lab={lab} id={selected ?? watched} />
+        </section>
+      </main>
     </div>
   );
 }
@@ -198,6 +201,7 @@ function CopyPanel({
             editor.setCamera({ x: -w / zoom / 2, y: -h / zoom / 2, zoom });
           }}
         />
+        <Outline editor={editor} label={`What is on copy ${letter}`} />
       </div>
     </section>
   );

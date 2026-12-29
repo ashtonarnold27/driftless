@@ -1,7 +1,13 @@
 import { Doc } from '@driftless/crdt';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { type Conditions, type Connection, PART_SIZE, Room, SimulatedWire } from '../src/index.ts';
+import {
+  type ByteConnection,
+  type Conditions,
+  PART_SIZE,
+  Room,
+  SimulatedWire,
+} from '../src/index.ts';
 
 /** Time that only moves when told to, so every run of a test is the same run. */
 class FakeTime {
@@ -38,8 +44,8 @@ function setup(names: number, seed = 1) {
   });
   const bytes = { sent: 0 };
   const join = (left: Room, right: Room, conditions: Partial<Conditions> = {}) => {
-    let onLeft: Connection | null = null;
-    let onRight: Connection | null = null;
+    let onLeft: ByteConnection | null = null;
+    let onRight: ByteConnection | null = null;
     const wire = new SimulatedWire({
       conditions,
       clock: { set: time.set, random },

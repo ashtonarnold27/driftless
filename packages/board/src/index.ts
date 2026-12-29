@@ -8,6 +8,7 @@ export {
   toClip,
 } from './clip.ts';
 export { bendPoint, type Route, routeArrow } from './connector.ts';
+export { describeShape, readingOrder } from './describe.ts';
 export {
   type Drawing,
   type DrawnImage,
@@ -20,12 +21,12 @@ export {
   textArea,
   textColor,
   textSize,
+  type Written,
 } from './drawing.ts';
 export {
   type Alignment,
   Editor,
   frameOf,
-  type Letter,
   type PointerInput,
   type Style,
   TOOLS,
@@ -50,7 +51,8 @@ export {
   THEMES,
   type ThemeName,
 } from './palette.ts';
-export { type Placed, Scene } from './scene.ts';
+export { restoreShapes } from './restore.ts';
+export { type Placed, type PlacedArrow, Scene } from './scene.ts';
 export {
   type BoxShape,
   FILLS,
@@ -59,6 +61,7 @@ export {
   type FontSize,
   type ImageShape,
   isBox,
+  isWritable,
   readShape,
   type Shape,
   type ShapeKind,
@@ -70,4 +73,4 @@ export type { Guide } from './snap.ts';
 export { SpatialIndex } from './spatial.ts';
 export { type SvgOptions, toSvg } from './svg.ts';
 export { diffText, type TextChange } from './text-edit.ts';
-export { fitText, LINE_HEIGHT, layoutText, type Measure } from './text-layout.ts';
+export { fitText, LABEL_WIDTH, LINE_HEIGHT, layoutText, type Measure } from './text-layout.ts';

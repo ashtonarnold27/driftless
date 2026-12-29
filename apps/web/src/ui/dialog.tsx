@@ -12,9 +12,12 @@ export function Dialog({
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     const node = dialog.current;
     node?.showModal();
+    // Without this the first thing marked in every dialog would be the button that closes it.
+    heading.current?.focus();
     return () => node?.close();
   }, []);
   return (
@@ -27,7 +30,9 @@ export function Dialog({
     >
       <div className="dialog-body">
         <header>
-          <h2>{title}</h2>
+          <h2 ref={heading} tabIndex={-1}>
+            {title}
+          </h2>
           <button type="button" className="quiet" aria-label="Close" onClick={onClose}>
             <Icon name="close" size={18} />
           </button>

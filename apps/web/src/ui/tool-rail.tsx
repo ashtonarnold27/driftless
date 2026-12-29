@@ -40,7 +40,8 @@ function PictureButton({ editor }: { editor: Editor }) {
   );
 }
 
-export function ToolRail({ editor }: { editor: Editor }) {
+/** While a board is asleep, because its past is being looked at, the tools wait. */
+export function ToolRail({ editor, isAsleep = false }: { editor: Editor; isAsleep?: boolean }) {
   const active = useEditor(editor, ({ tool }) => tool);
   const canUndo = useEditor(editor, ({ undoManager }) => undoManager.canUndo);
   const canRedo = useEditor(editor, ({ undoManager }) => undoManager.canRedo);
@@ -59,7 +60,7 @@ export function ToolRail({ editor }: { editor: Editor }) {
     </button>
   );
   return (
-    <div className="rail" role="toolbar" aria-label="Tools">
+    <div className="rail" role="toolbar" aria-label="Tools" inert={isAsleep}>
       {TOOLS.slice(0, 2).map(button)}
       <hr />
       {TOOLS.slice(2).map(button)}

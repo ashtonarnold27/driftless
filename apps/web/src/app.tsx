@@ -20,7 +20,7 @@ function useHash(): string {
 export function App() {
   const [db, setDb] = useState<Database | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [, page = '', id = ''] = useHash().split('/');
+  const [, page = '', id = '', code = ''] = useHash().split('/');
 
   useEffect(() => {
     Database.open().then(setDb, (error: unknown) => {
@@ -41,10 +41,22 @@ export function App() {
   if (!db) return null;
   if (page === 'example') {
     const example = exampleId();
-    return <BoardPage key={example} db={db} id={example} isInvited={false} isStarter />;
+    return (
+      <BoardPage key={example} db={db} id={example} isInvited={false} invitation="" isStarter />
+    );
   }
-  if ((page === 'b' || page === 'join') && isBoardId(id)) {
-    return <BoardPage key={id} db={db} id={id} isInvited={page === 'join'} isStarter={false} />;
+  if (['b', 'join', 'meet'].includes(page) && isBoardId(id)) {
+    return (
+      <BoardPage
+        // A second invitation to a board that is already open starts afresh.
+        key={`${id}/${code}`}
+        db={db}
+        id={id}
+        isInvited={page === 'join'}
+        invitation={page === 'meet' ? code : ''}
+        isStarter={false}
+      />
+    );
   }
   return <HomePage db={db} />;
 }

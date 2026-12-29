@@ -23,6 +23,7 @@
     "compare": "node scripts/compare.ts"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "2.6.12",
     "@playwright/test": "1.66.1",
     "@types/node": "22.20.8",
@@ -32,6 +33,7 @@
     "@vitejs/plugin-react": "6.4.0",
     "fake-indexeddb": "6.2.9",
     "fast-check": "5.0.1",
+    "jsqr": "^1.4.0",
     "typescript": "7.1.2",
     "vite": "8.4.6",
     "vitest": "5.1.2",

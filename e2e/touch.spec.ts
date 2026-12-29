@@ -138,3 +138,13 @@ test('lets a hand rest on the glass while a pen draws', async ({ page }) => {
   await page.getByRole('button', { name: 'Undo' }).click();
   expect(await kinds(page)).toEqual([]);
 });
+
+test('fits an invitation on the screen, with its code to scan', async ({ page }) => {
+  await newBoard(page);
+  await page.getByRole('button', { name: 'Share' }).tap();
+  await page.getByRole('button', { name: 'Start sharing' }).tap();
+  await page.getByText('Or scan it with a phone').tap();
+  await expect(page.getByRole('img', { name: 'QR code of the link' })).toBeVisible();
+  const dialog = page.getByRole('dialog');
+  expect(await dialog.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+});

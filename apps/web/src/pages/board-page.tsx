@@ -3,8 +3,10 @@ import { defaultRelay } from '../net/relay.ts';
 import { exportPng, exportSvg, fileName, saveFile, thumbnail } from '../session/export.ts';
 import { encodeFile, FILE_EXTENSION } from '../session/file.ts';
 import type { Person } from '../session/people.ts';
-import { loadProfile, saveProfile } from '../session/profile.ts';
+import { loadProfile } from '../session/profile.ts';
+import { Replay } from '../session/replay.ts';
 import { BoardSession } from '../session/session.ts';
+import { Announcer, Outline } from '../stage/narrator.tsx';
 import { Stage } from '../stage/stage.tsx';
 import type { Database } from '../store/database.ts';
 import { Avatars } from '../ui/avatars.tsx';
@@ -16,6 +18,8 @@ import { StylePanel } from '../ui/style-panel.tsx';
 import { toggleTheme, useTheme } from '../ui/theme.ts';
 import { ToolRail } from '../ui/tool-rail.tsx';
 import { useEditor } from '../ui/use-editor.ts';
+import { HistoryBar } from './history-bar.tsx';
+import { JoinDialog, ShareDialog } from './share-dialog.tsx';
 import { plantStarter } from './starter.ts';
 
 export interface BoardPageProps {
@@ -23,10 +27,12 @@ export interface BoardPageProps {
   readonly id: string;
   /** Came by a link that somebody shared, rather than from the list on this device. */
   readonly isInvited: boolean;
+  /** The code in a link that asks for a direct connection, or an empty string. */
+  readonly invitation: string;
   readonly isStarter: boolean;
 }
 
-export function BoardPage({ db, id, isInvited, isStarter }: BoardPageProps) {
+export function BoardPage({ db, id, isInvited, invitation, isStarter }: BoardPageProps) {
   const [session, setSession] = useState<BoardSession | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -41,7 +47,7 @@ export function BoardPage({ db, id, isInvited, isStarter }: BoardPageProps) {
       const relay = defaultRelay();
       const isShared = record?.shared || isInvited;
       if (isShared && !record?.shared) await db.updateBoard(id, { shared: true });
-      if (!record && isStarter) plantStarter(next);
+      if (!record && isStarter) next.recorder.compose(() => plantStarter(next));
       // The page can be closed between saving a board and noting its name in the list.
       if (!record || record.name !== next.name) await db.updateBoard(id, { name: next.name });
       if (relay && isShared) next.goOnline(relay);
@@ -72,15 +78,28 @@ export function BoardPage({ db, id, isInvited, isStarter }: BoardPageProps) {
       </main>
     );
   }
-  return session ? <OpenBoard key={id} db={db} session={session} /> : <div className="board" />;
+  if (!session) return <div className="board" />;
+  return <OpenBoard key={id} db={db} session={session} invitation={invitation} />;
 }
 
-function OpenBoard({ db, session }: { db: Database; session: BoardSession }) {
+function OpenBoard({
+  db,
+  session,
+  invitation,
+}: {
+  db: Database;
+  session: BoardSession;
+  invitation: string;
+}) {
   const { editor, room } = session;
   const theme = useTheme();
   const [people, setPeople] = useState<readonly Person[]>([]);
   const [following, setFollowing] = useState<number | null>(null);
-  const [dialog, setDialog] = useState<'share' | 'export' | 'keys' | null>(null);
+  const [dialog, setDialog] = useState<'share' | 'join' | 'export' | 'keys' | null>(
+    invitation ? 'join' : null,
+  );
+  const [replay, setReplay] = useState<Replay | null>(null);
+  const shown = replay?.editor ?? editor;
   const roster = useRef('');
   const followed = useRef<number | null>(null);
   followed.current = following;
@@ -112,8 +131,16 @@ function OpenBoard({ db, session }: { db: Database; session: BoardSession }) {
     setPeople(now);
   };
 
+  const toggleReplay = async () => {
+    if (replay) return setReplay(null);
+    editor.stopEditing();
+    setFollowing(null);
+    setReplay(await Replay.open(session));
+  };
+  useEffect(() => () => replay?.dispose(), [replay]);
+
   return (
-    <div className="board">
+    <div className="board" data-past={replay !== null || undefined}>
       <header className="title-block">
         <a href="#/" className="home-link" aria-label="All boards">
           <Logo />
@@ -122,6 +149,16 @@ function OpenBoard({ db, session }: { db: Database; session: BoardSession }) {
         <Status session={session} />
         <div className="title-actions">
           <Avatars people={people} theme={theme} following={following} onFollow={setFollowing} />
+          <button
+            type="button"
+            className="quiet history-button"
+            aria-label="Look back at earlier versions"
+            aria-pressed={replay !== null}
+            title="History"
+            onClick={toggleReplay}
+          >
+            <Icon name="history" size={18} />
+          </button>
           <button
             type="button"
             className="quiet"
@@ -138,14 +175,16 @@ function OpenBoard({ db, session }: { db: Database; session: BoardSession }) {
           </button>
         </div>
       </header>
-      <ToolRail editor={editor} />
+      <aside className="through" aria-label="Tool rail">
+        <ToolRail editor={editor} isAsleep={replay !== null} />
+      </aside>
       <main
         className="sheet"
         data-following={following !== null || undefined}
         onPointerDownCapture={() => setFollowing(null)}
         onWheelCapture={() => setFollowing(null)}
       >
-        <Neatline editor={editor} />
+        <Neatline editor={shown} />
         <Stage
           editor={editor}
           room={room}
@@ -154,19 +193,36 @@ function OpenBoard({ db, session }: { db: Database; session: BoardSession }) {
           onCursor={(point) => session.presence.setCursor(point)}
           onPeople={onPeople}
           onReady={() => editor.zoomToFit()}
-          ownsKeyboard={dialog === null}
+          ownsKeyboard={dialog === null && !replay}
         />
-        <StylePanel editor={editor} theme={theme} />
+        {!replay && <StylePanel editor={editor} theme={theme} />}
         <EmptyHint session={session} />
+        <Outline editor={shown} label="What is on the board" />
+        <Announcer editor={shown} people={people} />
+        {replay && (
+          <div className="past">
+            <Stage
+              editor={replay.editor}
+              room={replay.room}
+              theme={theme}
+              label="An earlier version of the board"
+              ownsKeyboard={dialog === null}
+            />
+            <HistoryBar replay={replay} onClose={() => setReplay(null)} />
+          </div>
+        )}
       </main>
       <footer className="collar">
-        <ScaleBar editor={editor} />
+        <ScaleBar editor={shown} />
         <button type="button" className="quiet keys-link" onClick={() => setDialog('keys')}>
           Shortcuts
         </button>
       </footer>
       {dialog === 'share' && (
         <ShareDialog db={db} session={session} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'join' && (
+        <JoinDialog session={session} invitation={invitation} onClose={() => setDialog(null)} />
       )}
       {dialog === 'export' && <ExportDialog session={session} onClose={() => setDialog(null)} />}
       {dialog === 'keys' && <KeysDialog onClose={() => setDialog(null)} />}
@@ -204,100 +260,11 @@ function BoardName({ session }: { session: BoardSession }) {
 function EmptyHint({ session }: { session: BoardSession }) {
   const isEmpty = useEditor(session.editor, ({ scene, isBusy }) => scene.size === 0 && !isBusy);
   if (!isEmpty) return null;
-  return <p className="empty-hint">Pick a tool, or double-click anywhere to write.</p>;
-}
-
-function ShareDialog({
-  db,
-  session,
-  onClose,
-}: {
-  db: Database;
-  session: BoardSession;
-  onClose: () => void;
-}) {
-  const relay = defaultRelay();
-  const [profile, setProfile] = useState(loadProfile);
-  const [isShared, setIsShared] = useState(session.status.relay !== null);
-  const [isCopied, setIsCopied] = useState(false);
-  const linkField = useRef<HTMLInputElement>(null);
-  const link = `${location.origin}${location.pathname}#/join/${session.id}`;
-
-  const share = async () => {
-    if (!relay) return;
-    session.goOnline(relay);
-    setIsShared(true);
-    await db.updateBoard(session.id, { shared: true });
-  };
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setIsCopied(true);
-    } catch {
-      // Not allowed, or missing because the page came over plain HTTP. The link is there to copy.
-      linkField.current?.select();
-    }
-  };
-
+  const isTouched = matchMedia('(pointer: coarse)').matches;
   return (
-    <Dialog title="Share this board" onClose={onClose}>
-      <label className="field">
-        Your name, as others see it
-        <input
-          value={profile.name}
-          maxLength={40}
-          onChange={(event) => {
-            const next = { ...profile, name: event.target.value };
-            setProfile(next);
-            saveProfile(next);
-            session.presence.setProfile(next);
-          }}
-        />
-      </label>
-      {relay && !isShared && (
-        <>
-          <p>
-            This board is only on your device. Sharing it sends a copy to the relay, and anyone with
-            the link can then open and edit it.
-          </p>
-          <button type="button" className="primary" onClick={share}>
-            Start sharing
-          </button>
-        </>
-      )}
-      {relay && isShared && (
-        <>
-          <p>Anyone with this link can open and edit the board.</p>
-          <div className="copy-row">
-            <input
-              ref={linkField}
-              readOnly
-              value={link}
-              aria-label="Link to this board"
-              onFocus={(e) => e.target.select()}
-            />
-            <button type="button" className="primary" onClick={copy}>
-              {isCopied ? 'Copied' : 'Copy link'}
-            </button>
-          </div>
-        </>
-      )}
-      {!relay && (
-        <>
-          <p>
-            This copy of Driftless is running without a relay, so boards stay in this browser. Open
-            this one in a second tab to watch the two merge.
-          </p>
-          <p>
-            To work with someone else, export the board as a file. When they send theirs back,
-            opening it merges their changes into yours.
-          </p>
-          <a className="button primary" href={location.href} target="_blank" rel="noreferrer">
-            Open a second tab
-          </a>
-        </>
-      )}
-    </Dialog>
+    <p className="empty-hint">
+      Pick a tool, or {isTouched ? 'double-tap' : 'double-click'} anywhere to write.
+    </p>
   );
 }
 
@@ -349,6 +316,9 @@ const KEY_LIST: readonly (readonly [string, string])[] = [
   ['V H D E', 'Select, pan, draw, erase'],
   ['N R O G', 'Note, rectangle, ellipse, diamond'],
   ['A T', 'Arrow, text'],
+  ['Tab', 'Go to the next shape'],
+  ['Enter', 'Write in it, or put down a new one'],
+  ['C', 'Connect two shapes'],
   ['Space + drag', 'Pan with any tool'],
   ['Ctrl + scroll', 'Zoom'],
   ['Shift + 1', 'Fit everything'],

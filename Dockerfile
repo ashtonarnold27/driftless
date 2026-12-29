@@ -5,6 +5,7 @@ COPY apps/web/package.json apps/web/
 COPY apps/relay/package.json apps/relay/
 COPY packages/crdt/package.json packages/crdt/
 COPY packages/sync/package.json packages/sync/
+COPY packages/seal/package.json packages/seal/
 COPY packages/board/package.json packages/board/
 RUN npm ci
 COPY . .

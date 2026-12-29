@@ -11,6 +11,6 @@ difference between two copies is worked out by looking, not by replaying.
 may leave out a write that has since been overwritten, because the write that replaced it has a higher
 stamp and is either in the same delta or already there.
 
-**Cost.** There is no history to scroll back through: this is what makes a "replay" feature impossible
-without storing more. Finding a difference means looking at every entity, so while editing the room
+**Cost.** There is no history to scroll back through. When that was wanted, it had to be
+[recorded separately](0012-history-is-a-chain-of-deltas.md). Finding a difference means looking at every entity, so while editing the room
 notes which ones changed and looks only at those.

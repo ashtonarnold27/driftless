@@ -216,3 +216,18 @@ test('copies and pastes with the real clipboard', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+v');
   await expectTexts(page, ['again', 'again']);
 });
+
+test('writes on an arrow, and keeps the words on it', async ({ page }) => {
+  await newBoard(page);
+  await useTool(page, 'Arrow');
+  await drag(page, [200, 200], [600, 200]);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('then');
+  await page.keyboard.press('Escape');
+  expect((await readBoard(page)).map(({ kind, text }) => [kind, text])).toEqual([
+    ['arrow', 'then'],
+  ]);
+  await expect(page.getByRole('list', { name: 'What is on the board' })).toHaveText(
+    'Black arrow: then',
+  );
+});

@@ -35,14 +35,22 @@ export interface TextDelta {
   readonly removes: readonly RemoveDelta[];
 }
 
+/** Characters that one replica typed one after another, each hanging from the right of the last. */
 export interface InsertDelta {
+  /** Of the first character. The counters of the rest follow without gaps. */
   readonly stamp: Stamp;
+  /** What the first character hangs from, and on which side. */
   readonly parent: Stamp | null;
   readonly side: Side;
-  readonly char: string | null;
+  /** In characters, by which a code point is meant. */
+  readonly length: number;
+  /** Null if they have been deleted since. */
+  readonly text: string | null;
 }
 
+/** Deletions of characters that follow each other, by deletions that follow each other. */
 export interface RemoveDelta {
   readonly target: Stamp;
   readonly stamp: Stamp;
+  readonly length: number;
 }

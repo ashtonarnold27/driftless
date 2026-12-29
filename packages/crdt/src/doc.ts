@@ -4,18 +4,11 @@ import {
   type ReplicaId,
   randomReplicaId,
   type Stamp,
-  StampMap,
+  StampRanges,
   VersionVector,
 } from './clock.ts';
-import type {
-  Delta,
-  EntityDelta,
-  InsertDelta,
-  RegisterDelta,
-  RemoveDelta,
-  TextDelta,
-} from './delta.ts';
-import { type CharNode, TextSequence } from './text.ts';
+import type { Delta, EntityDelta, RegisterDelta, TextDelta } from './delta.ts';
+import { type Letter, TextSequence } from './text.ts';
 import { sameValue, type Value } from './value.ts';
 
 export interface Register {
@@ -42,7 +35,7 @@ export type Edit =
       readonly type: 'insert' | 'remove';
       readonly id: string;
       readonly key: string;
-      readonly chars: readonly { readonly stamp: Stamp; readonly char: string }[];
+      readonly chars: readonly Letter[];
     };
 
 export interface Change {
@@ -125,35 +118,44 @@ export class Doc {
   }
 
   insertText(id: string, key: string, offset: number, content: string): void {
-    this.#insert(id, key, (text) => text.insert(offset, content, this.#mint));
+    this.#insert(id, key, (text) => text.insert(offset, content.toWellFormed(), this.#mint));
   }
 
   /** Inserts next to a character that may since have been deleted. Used to undo deletions. */
   insertTextBeside(id: string, key: string, beside: Stamp, content: string): Stamp[] {
-    return this.#insert(id, key, (text) => text.insertBeside(beside, content, this.#mint));
+    const letters = this.#insert(id, key, (text) =>
+      text.insertBeside(beside, content.toWellFormed(), this.#mint),
+    );
+    return letters.map(({ stamp }) => stamp);
   }
 
   removeText(id: string, key: string, offset: number, length: number): void {
-    const nodes = this.text(id, key)?.range(offset, length) ?? [];
-    this.removeChars(
-      id,
-      key,
-      nodes.map((node) => node.stamp),
-    );
+    this.#remove(id, key, this.text(id, key)?.letters(offset, length) ?? []);
   }
 
   removeChars(id: string, key: string, stamps: readonly Stamp[]): void {
     const text = this.text(id, key);
-    if (!text) return;
+    const letters: Letter[] = [];
+    for (const stamp of stamps) {
+      const char = text?.char(stamp);
+      if (char != null) letters.push({ stamp, char });
+    }
+    this.#remove(id, key, letters);
+  }
+
+  #remove(id: string, key: string, chars: readonly Letter[]): void {
+    const text = this.text(id, key);
+    if (!text || chars.length === 0) return;
     this.transact(() => {
-      const chars: { stamp: Stamp; char: string }[] = [];
-      for (const stamp of stamps) {
-        const char = text.node(stamp)?.char;
-        if (char == null) continue;
-        text.remove(stamp, this.#mint());
-        chars.push({ stamp, char });
+      for (let start = 0; start < chars.length; ) {
+        // Neighbours in the text are mostly neighbours in somebody's count too, and go together.
+        const target = (chars[start] as Letter).stamp;
+        let length = 1;
+        while (isAt(chars[start + length]?.stamp, target, length)) length++;
+        text.remove({ target, stamp: this.#mint(length), length });
+        start += length;
       }
-      if (chars.length > 0) this.#record({ type: 'remove', id, key, chars });
+      this.#record({ type: 'remove', id, key, chars });
     });
   }
 
@@ -199,9 +201,8 @@ export class Doc {
     }
     for (const { key, inserts, removes } of incoming.texts) {
       const text = this.#sequence(entity, key);
-      for (const { stamp, char, parent, side } of inserts)
-        text.integrate(stamp, char, parent, side);
-      for (const { target, stamp } of removes) text.remove(target, stamp);
+      for (const insert of inserts) text.integrate(insert);
+      for (const remove of removes) text.remove(remove);
       changed = true;
     }
     return changed;
@@ -212,41 +213,48 @@ export class Doc {
     for (const [, clock] of delta.to.entries()) {
       if (clock > MAX_CLOCK) throw new Error('Clock out of range');
     }
-    const check = (stamp: Stamp) => {
-      if (!delta.to.includes(stamp)) throw new Error('Delta holds a write outside its own range');
+    const check = ({ clock, replica }: Stamp, length = 1) => {
+      if (length < 1) throw new Error('Delta holds an empty run');
+      // Counting starts at one. Everyone seems to have seen a zero, so it would never be passed on.
+      if (clock < 1) throw new Error('Delta holds a write without a number');
+      if (!delta.to.includes({ clock: clock + length - 1, replica })) {
+        throw new Error('Delta holds a write outside its own range');
+      }
     };
     for (const { id, registers, texts } of delta.entities) {
       for (const { stamp } of registers) check(stamp);
       for (const { key, inserts, removes } of texts) {
         const existing = this.text(id, key);
-        const arriving = new StampMap<true>();
-        const isKnown = (stamp: Stamp) =>
-          arriving.get(stamp) === true || existing?.node(stamp) !== undefined;
-        let previous: Stamp | null = null;
-        for (const { stamp, parent } of inserts) {
-          check(stamp);
-          // Within a run each character hangs from the last, which saves looking it up.
-          if (parent && parent !== previous && !isKnown(parent)) {
+        const arriving = new StampRanges();
+        const isKnown = (stamp: Stamp) => arriving.has(stamp) || existing?.has(stamp) === true;
+        for (const { stamp, parent, side, length } of inserts) {
+          check(stamp, length);
+          if (parent ? !isKnown(parent) : side === 'left') {
             throw new Error('Delta holds an orphaned character');
           }
-          arriving.set(stamp, true);
-          previous = stamp;
+          // Passing characters on relies on this. See `changesSince`.
+          if (parent && parent.clock >= stamp.clock) {
+            throw new Error('Delta holds a character older than the one it hangs from');
+          }
+          arriving.add(stamp, length);
         }
-        for (const { target, stamp } of removes) {
-          check(stamp);
-          if (!isKnown(target)) throw new Error('Delta deletes an unknown character');
+        for (const { target, stamp, length } of removes) {
+          check(stamp, length);
+          for (let i = 0; i < length; i++) {
+            if (!isKnown({ clock: target.clock + i, replica: target.replica })) {
+              throw new Error('Delta deletes an unknown character');
+            }
+          }
         }
       }
     }
   }
 
-  #insert(id: string, key: string, work: (text: TextSequence) => CharNode[]): Stamp[] {
+  #insert(id: string, key: string, work: (text: TextSequence) => Letter[]): Letter[] {
     return this.transact(() => {
-      const nodes = work(this.#sequence(this.#entity(id), key));
-      if (nodes.length === 0) return [];
-      const chars = nodes.map(({ stamp, char }) => ({ stamp, char: char as string }));
-      this.#record({ type: 'insert', id, key, chars });
-      return nodes.map((node) => node.stamp);
+      const chars = work(this.#sequence(this.#entity(id), key));
+      if (chars.length > 0) this.#record({ type: 'insert', id, key, chars });
+      return chars;
     });
   }
 
@@ -268,10 +276,12 @@ export class Doc {
     return text;
   }
 
-  readonly #mint = (): Stamp => {
-    this.#clock++;
+  /** Hands out stamps for a number of writes, and returns the first. */
+  readonly #mint = (count = 1): Stamp => {
+    const first = { clock: this.#clock + 1, replica: this.replica };
+    this.#clock += count;
     this.#vector.observe(this.replica, this.#clock);
-    return { clock: this.#clock, replica: this.replica };
+    return first;
   };
 
   #record(edit: Edit): void {
@@ -284,6 +294,9 @@ export class Doc {
   }
 }
 
+const isAt = (stamp: Stamp | undefined, first: Stamp, by: number) =>
+  stamp?.replica === first.replica && stamp.clock === first.clock + by;
+
 function entityDelta(entity: Entity, since: VersionVector): EntityDelta | null {
   const registers: RegisterDelta[] = [];
   for (const [key, { value, stamp }] of entity.registers) {
@@ -291,15 +304,7 @@ function entityDelta(entity: Entity, since: VersionVector): EntityDelta | null {
   }
   const texts: TextDelta[] = [];
   for (const [key, text] of entity.texts) {
-    const inserts: InsertDelta[] = [];
-    const removes: RemoveDelta[] = [];
-    for (const { stamp, char, parent, side, removed } of text.preorder()) {
-      if (!since.includes(stamp)) {
-        // Only the root has no parent of its own, and the root is written as null.
-        inserts.push({ stamp, char, side, parent: parent?.parent ? parent.stamp : null });
-      }
-      if (removed && !since.includes(removed)) removes.push({ target: stamp, stamp: removed });
-    }
+    const { inserts, removes } = text.changesSince(since);
     if (inserts.length > 0 || removes.length > 0) texts.push({ key, inserts, removes });
   }
   if (registers.length === 0 && texts.length === 0) return null;

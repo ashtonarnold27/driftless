@@ -1,6 +1,13 @@
 import { ByteReader, ByteWriter } from './bytes.ts';
-import { MAX_CLOCK, MAX_REPLICA, type Stamp, sameStamp, VersionVector } from './clock.ts';
-import type { Delta, EntityDelta, InsertDelta, RegisterDelta, TextDelta } from './delta.ts';
+import { MAX_CLOCK, MAX_REPLICA, type Stamp, VersionVector } from './clock.ts';
+import type {
+  Delta,
+  EntityDelta,
+  InsertDelta,
+  RegisterDelta,
+  RemoveDelta,
+  TextDelta,
+} from './delta.ts';
 import type { Side } from './text.ts';
 import type { Value } from './value.ts';
 
@@ -12,7 +19,8 @@ import type { Value } from './value.ts';
  * chain of characters with consecutive clocks.
  */
 
-const FORMAT = 1;
+/** Format 1 wrote down every deleted character by itself. It can still be read. */
+const FORMAT = 2;
 
 const TAG = {
   absent: 0,
@@ -89,11 +97,11 @@ export function encodeDelta(delta: Delta): Uint8Array<ArrayBuffer> {
 export function decodeDelta(bytes: Uint8Array): Delta {
   const input = new ByteReader(bytes);
   const format = input.byte();
-  if (format !== FORMAT) throw new Error(`Unknown format ${format}`);
+  if (format !== 1 && format !== FORMAT) throw new Error(`Unknown format ${format}`);
   const base = readVector(input);
   const replicas = readList(input, () => readReplica(input));
   const keys = readList(input, () => input.string());
-  const context: ReadTables = { replicas, keys };
+  const context: ReadTables = { replicas, keys, format };
 
   const to = base.clone();
   for (let left = input.count(); left > 0; left--) {
@@ -113,6 +121,7 @@ interface Tables {
 }
 
 interface ReadTables {
+  readonly format: number;
   readonly replicas: readonly number[];
   readonly keys: readonly string[];
 }
@@ -154,93 +163,68 @@ function readEntity(input: ByteReader, tables: ReadTables): EntityDelta {
   return { id, registers, texts };
 }
 
-interface Run {
-  readonly first: InsertDelta;
-  last: Stamp;
-  length: number;
-  chars: string | null;
-}
-
-/** Joins characters that one replica typed one after another. */
-function toRuns(inserts: readonly InsertDelta[]): Run[] {
-  const runs: Run[] = [];
-  for (const insert of inserts) {
-    const run = runs.at(-1);
-    const follows =
-      run &&
-      insert.side === 'right' &&
-      insert.parent !== null &&
-      sameStamp(insert.parent, run.last) &&
-      insert.stamp.replica === run.last.replica &&
-      insert.stamp.clock === run.last.clock + 1 &&
-      (insert.char === null) === (run.chars === null);
-    if (follows) {
-      run.last = insert.stamp;
-      run.length++;
-      if (run.chars !== null) run.chars += insert.char;
-    } else {
-      runs.push({ first: insert, last: insert.stamp, length: 1, chars: insert.char });
-    }
-  }
-  return runs;
-}
-
 const RUN = { left: 1, hasParent: 2, deleted: 4 } as const;
 
 function writeText(out: ByteWriter, text: TextDelta, tables: Tables): void {
   out.uint(tables.keys.index(text.key));
-  const runs = toRuns(text.inserts);
-  out.uint(runs.length);
-  for (const { first, length, chars } of runs) {
+  out.uint(text.inserts.length);
+  for (const { stamp, parent, side, length, text: chars } of text.inserts) {
     out.byte(
-      (first.side === 'left' ? RUN.left : 0) |
-        (first.parent ? RUN.hasParent : 0) |
+      (side === 'left' ? RUN.left : 0) |
+        (parent ? RUN.hasParent : 0) |
         (chars === null ? RUN.deleted : 0),
     );
-    writeStamp(out, first.stamp, tables);
-    if (first.parent) writeStamp(out, first.parent, tables);
+    writeStamp(out, stamp, tables);
+    if (parent) writeStamp(out, parent, tables);
     if (chars === null) out.uint(length);
     else out.string(chars);
   }
   out.uint(text.removes.length);
-  for (const { target, stamp } of text.removes) {
+  for (const { target, stamp, length } of text.removes) {
     writeStamp(out, target, tables);
     writeStamp(out, stamp, tables);
+    out.uint(length);
   }
 }
 
 function readText(input: ByteReader, tables: ReadTables): TextDelta {
   const key = lookup(tables.keys, input.uint());
-  const inserts: InsertDelta[] = [];
-  for (let left = input.count(); left > 0; left--) {
+  const inserts = readList(input, (): InsertDelta => {
     const flags = input.byte();
-    let side: Side = flags & RUN.left ? 'left' : 'right';
-    let stamp = readStamp(input, tables);
-    let parent = flags & RUN.hasParent ? readStamp(input, tables) : null;
-    let chars: Iterable<string | null>;
+    const side: Side = flags & RUN.left ? 'left' : 'right';
+    const stamp = readStamp(input, tables);
+    const parent = flags & RUN.hasParent ? readStamp(input, tables) : null;
     if (flags & RUN.deleted) {
-      const length = input.uint();
-      if (length > MAX_DELETED_RUN) throw new Error('Deleted run is too long');
-      chars = Array<null>(length).fill(null);
-    } else {
-      chars = input.string();
+      const length = readLength(input);
+      return { stamp, parent, side, length, text: null };
     }
-    for (const char of chars) {
-      inserts.push({ stamp, parent, side, char });
-      parent = stamp;
-      side = 'right';
-      stamp = { clock: stamp.clock + 1, replica: stamp.replica };
-    }
-  }
-  const removes = readList(input, () => {
+    const chars = input.string();
+    if (chars === '') throw new Error('Run is empty');
+    return { stamp, parent, side, length: countChars(chars), text: chars };
+  });
+  const removes = readList(input, (): RemoveDelta => {
     const target = readStamp(input, tables);
-    return { target, stamp: readStamp(input, tables) };
+    const stamp = readStamp(input, tables);
+    return { target, stamp, length: tables.format === 1 ? 1 : readLength(input) };
   });
   return { key, inserts, removes };
 }
 
-/** A deleted run is only a number on the wire, so it needs a ceiling of its own. */
+/** The length of a deleted run is only a number on the wire, so it needs a ceiling of its own. */
 const MAX_DELETED_RUN = 1_000_000;
+
+function readLength(input: ByteReader): number {
+  const length = input.uint();
+  if (length < 1 || length > MAX_DELETED_RUN) throw new Error('Run length out of range');
+  return length;
+}
+
+/** In code points. Each one outside the basic plane takes two units, of which one is a low surrogate. */
+function countChars(text: string): number {
+  let count = text.length;
+  for (let i = 0; i < text.length; i++) if ((text.charCodeAt(i) & 0xfc00) === 0xdc00) count--;
+  return count;
+}
 
 function writeStamp(out: ByteWriter, stamp: Stamp, tables: Tables): void {
   out.uint(tables.replicas.index(stamp.replica));
