@@ -79,7 +79,10 @@ export function HomePage({ db }: { db: Database }) {
                 New board
               </a>
               <a className="button secondary" href="#/lab">
-                Cut the network and see
+                Watch two copies merge
+              </a>
+              <a className="hero-more" href="#/example">
+                Look at a finished board
               </a>
             </div>
           </div>

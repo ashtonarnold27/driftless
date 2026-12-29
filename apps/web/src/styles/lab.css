@@ -41,8 +41,10 @@
   font-weight: 600;
 }
 
-.experiments button:hover:enabled {
-  border-color: var(--quiet);
+@media (hover: hover) {
+  .experiments button:hover:enabled {
+    border-color: var(--quiet);
+  }
 }
 
 .experiments button[aria-pressed="true"] {
@@ -55,7 +57,7 @@
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr) 150px minmax(0, 1fr);
   gap: 0 12px;
-  height: clamp(560px, 58vh, 620px);
+  height: clamp(560px, calc(100dvh - 230px), 640px);
 }
 
 .bench .rail {
@@ -145,21 +147,24 @@
 }
 
 .lab-notes {
-  display: grid;
-  grid-template-columns: minmax(260px, 1fr) minmax(0, 2.3fr);
-  gap: 36px;
   padding: 10px 0 0 50px;
 }
 
+.lab-story h2,
 .lab-notes h2 {
   margin: 0;
   font-size: 19px;
   font-weight: 700;
 }
 
+.lab-story {
+  /* Its words change, and what is below should not jump when they do. */
+  min-height: 56px;
+  padding-left: 50px;
+}
+
 .lab-story p {
-  max-width: 46ch;
-  margin: 6px 0 0;
+  margin: 2px 0 0;
   font-size: 16px;
 }
 
@@ -279,7 +284,8 @@
   }
 
   .copy-panel {
-    grid-template-rows: auto 300px;
+    /* Both copies on the screen at once, or nobody sees them merge. */
+    grid-template-rows: auto clamp(180px, calc(50dvh - 175px), 300px);
   }
 
   .wire {
@@ -291,9 +297,9 @@
     display: none;
   }
 
-  .lab-notes {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+  .lab-story {
+    min-height: 78px;
+    padding-left: 0;
   }
 
   .inspector th:nth-child(3),

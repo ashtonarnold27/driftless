@@ -38,8 +38,10 @@
   text-overflow: ellipsis;
 }
 
-.board-name:hover {
-  border-color: var(--line);
+@media (hover: hover) {
+  .board-name:hover {
+    border-color: var(--line);
+  }
 }
 
 .status {
@@ -143,8 +145,10 @@
   border-radius: 6px;
 }
 
-.tool:hover:enabled {
-  background: var(--accent-soft);
+@media (hover: hover) {
+  .tool:hover:enabled {
+    background: var(--accent-soft);
+  }
 }
 
 .tool[aria-pressed="true"] {
@@ -308,8 +312,10 @@
   border-left: 1px solid var(--line);
 }
 
-.segmented button:hover {
-  background: var(--accent-soft);
+@media (hover: hover) {
+  .segmented button:hover {
+    background: var(--accent-soft);
+  }
 }
 
 .segmented button[aria-pressed="true"] {
@@ -338,9 +344,11 @@
   color: var(--quiet);
 }
 
-.icons button:hover {
-  background: var(--accent-soft);
-  color: var(--text);
+@media (hover: hover) {
+  .icons button:hover {
+    background: var(--accent-soft);
+    color: var(--text);
+  }
 }
 
 /* Looking back covers the board that is being worked on, which stays as it is underneath. */
@@ -491,9 +499,11 @@
   border-radius: 4px;
 }
 
-.scale button:hover {
-  background: var(--accent-soft);
-  color: var(--text);
+@media (hover: hover) {
+  .scale button:hover {
+    background: var(--accent-soft);
+    color: var(--text);
+  }
 }
 
 .scale-value {

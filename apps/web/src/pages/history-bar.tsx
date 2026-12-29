@@ -68,7 +68,13 @@ export function HistoryBar({ replay, onClose }: { replay: Replay; onClose: () =>
       </div>
       <p className="history-time">
         <strong>{moment ? formatMoment(moment.at) : 'Nothing yet'}</strong>
-        <small>{isNow ? 'The latest version' : `${index + 1} of ${moments.length}`}</small>
+        <small>
+          {!moment
+            ? 'What you draw is remembered here'
+            : isNow
+              ? 'The latest version'
+              : `${index + 1} of ${moments.length}`}
+        </small>
       </p>
       <button
         type="button"

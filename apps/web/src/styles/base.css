@@ -119,8 +119,10 @@ a {
   color: var(--accent-text);
 }
 
-.primary:hover {
-  background: color-mix(in oklab, var(--accent) 88%, var(--text));
+@media (hover: hover) {
+  .primary:hover {
+    background: color-mix(in oklab, var(--accent) 88%, var(--text));
+  }
 }
 
 .secondary {
@@ -128,8 +130,10 @@ a {
   background: var(--raised);
 }
 
-.secondary:hover {
-  border-color: var(--quiet);
+@media (hover: hover) {
+  .secondary:hover {
+    border-color: var(--quiet);
+  }
 }
 
 .quiet {
@@ -141,9 +145,11 @@ a {
   color: var(--quiet);
 }
 
-.quiet:hover {
-  background: var(--accent-soft);
-  color: var(--text);
+@media (hover: hover) {
+  .quiet:hover {
+    background: var(--accent-soft);
+    color: var(--text);
+  }
 }
 
 dialog {
@@ -306,8 +312,10 @@ dialog::backdrop {
   text-align: left;
 }
 
-.choices button:hover:enabled {
-  border-color: var(--accent);
+@media (hover: hover) {
+  .choices button:hover:enabled {
+    border-color: var(--accent);
+  }
 }
 
 .choices strong {

@@ -260,7 +260,12 @@ function BoardName({ session }: { session: BoardSession }) {
 function EmptyHint({ session }: { session: BoardSession }) {
   const isEmpty = useEditor(session.editor, ({ scene, isBusy }) => scene.size === 0 && !isBusy);
   if (!isEmpty) return null;
-  return <p className="empty-hint">Pick a tool, or double-click anywhere to write.</p>;
+  const isTouched = matchMedia('(pointer: coarse)').matches;
+  return (
+    <p className="empty-hint">
+      Pick a tool, or {isTouched ? 'double-tap' : 'double-click'} anywhere to write.
+    </p>
+  );
 }
 
 function ExportDialog({ session, onClose }: { session: BoardSession; onClose: () => void }) {

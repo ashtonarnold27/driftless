@@ -39,8 +39,10 @@
   text-decoration: none;
 }
 
-.home-bar nav a:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .home-bar nav a:hover {
+    color: var(--text);
+  }
 }
 
 .hero {
@@ -89,8 +91,13 @@
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 22px;
+  gap: 8px 10px;
+  margin-bottom: 16px;
+}
+
+.hero-more {
+  align-self: center;
+  padding: 6px 4px;
 }
 
 .hero-actions .button {
@@ -165,8 +172,10 @@
   background: #f6f8f5;
 }
 
-.boards a:hover .thumb {
-  border-color: var(--strong-line);
+@media (hover: hover) {
+  .boards a:hover .thumb {
+    border-color: var(--strong-line);
+  }
 }
 
 .thumb img {

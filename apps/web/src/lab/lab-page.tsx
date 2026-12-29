@@ -126,6 +126,9 @@ export function LabPage() {
       </nav>
 
       <main className="through">
+        <div className="lab-story" aria-live="polite">
+          <Story phase={phase} experiment={experiment} isOnline={lab.isOnline} isSame={isSame} />
+        </div>
         <div className="bench">
           <ToolRail editor={copy.editor} />
           <CopyPanel
@@ -152,9 +155,6 @@ export function LabPage() {
         </div>
 
         <section className="lab-notes">
-          <div className="lab-story" aria-live="polite">
-            <Story phase={phase} experiment={experiment} isOnline={lab.isOnline} isSame={isSame} />
-          </div>
           <Inspector lab={lab} id={selected ?? watched} />
         </section>
       </main>
